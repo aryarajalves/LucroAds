@@ -1,0 +1,16 @@
+fastapi==0.115.6              # Framework web assíncrono para API REST
+uvicorn[standard]==0.34.0       # Servidor ASGI para executar o FastAPI
+sqlalchemy==2.0.36              # ORM e consultas parametrizadas ao PostgreSQL/SQLite
+psycopg[binary]==3.2.3          # Driver PostgreSQL moderno para SQLAlchemy 2
+pydantic==2.10.4                # Validação estrita de schemas de entrada e saída
+pydantic-settings==2.7.0        # Carregamento tipado de variáveis de ambiente
+email-validator==2.2.0          # Validação de endereços de e-mail nos schemas Pydantic
+argon2-cffi==23.1.0             # Hash de senhas obrigatório com Argon2id (memory-hard)
+PyJWT==2.15.0                   # Geração e validação de tokens JWT
+httpx==0.28.1                   # Cliente HTTP assíncrono para Meta Marketing API e testes
+python-dotenv==1.2.2            # Carregamento local do arquivo .env
+tzdata==2024.2                  # Base de fusos horários IANA (America/Sao_Paulo) no Windows/Linux
+psutil==6.1.1                   # Coleta real de métricas de RAM, CPU e uso do contêiner da API
+boto3==1.35.90                  # Cliente S3 compatível para sincronização de backups no Backblaze B2
+python-multipart==0.0.31        # Suporte a upload multipart de arquivos de backup (.dump/.dump.gz/.sql)
+pytest==9.0.3                   # Framework de testes unitários e de regressão

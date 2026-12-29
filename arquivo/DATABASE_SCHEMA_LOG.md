@@ -1,0 +1,10 @@
+# Log de Schema do Banco de Dados
+
+| Data | Tabelas / Alterações | Script Rastreável | Observações |
+| :--- | :--- | :--- | :--- |
+| 2026-12-28 | Criação inicial: `users`, `integration_configs`, `ad_accounts`, `ad_campaigns`, `ad_sets`, `ad_creatives`, `ad_metrics_daily`, `products`, `orders`, `finance_settings`, `expenses` + índices de filtro/ordenação | `backend/scripts/2026_12_28_initial_schema.py` | Auto-migração idempotente no `lifespan` do FastAPI (`backend/app/db/migrations.py`) com suporte a PostgreSQL e SQLite. |
+| 2026-12-28 | `users`: adicionada coluna `whatsapp VARCHAR(32)` | `backend/scripts/2026_12_28_add_user_whatsapp.py` | Auto-migração idempotente em `REQUIRED_COLUMNS["users"]` (`backend/app/db/migrations.py`) para PostgreSQL e SQLite. |
+| 2026-12-28 | Novas tabelas `infra_alert_settings` e `infra_metric_peaks` | `backend/scripts/2026_12_28_add_infra_tables.py` | Auto-migração idempotente no `lifespan` (`backend/app/db/migrations.py`) + seed padrão de alertas. |
+| 2026-12-28 | Novas tabelas `backup_settings` e `backup_records` | `backend/scripts/2026_12_28_add_backup_tables.py` | Auto-migração idempotente no `lifespan` (`backend/app/db/migrations.py`) + seed padrão de agendamento (6h / 30 dumps). |
+| 2026-12-28 | Nova tabela `system_health_audits` | `backend/scripts/2026_12_28_add_audit_table.py` | Auto-migração idempotente no `lifespan` (`backend/app/db/migrations.py`) para histórico de auditorias de integridade, profiler SQL e auditoria de UI. |
+| 2026-12-28 | `ad_campaigns`: adicionadas colunas `category VARCHAR(24) NOT NULL DEFAULT 'sales'` e `is_hidden BOOLEAN NOT NULL DEFAULT FALSE` + índices | `backend/scripts/2026_12_28_add_campaign_category_hidden.py` | Auto-migração idempotente em `REQUIRED_COLUMNS["ad_campaigns"]` (`backend/app/db/migrations.py`) para PostgreSQL e SQLite. |
