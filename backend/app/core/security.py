@@ -38,13 +38,14 @@ def create_access_token(
     extra_claims: Optional[Dict[str, Any]] = None,
 ) -> str:
     settings = get_settings()
-    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_expire_minutes)
+    now_utc = datetime.now(timezone.utc)
     payload: Dict[str, Any] = {
         "sub": subject,
         "role": role,
-        "exp": expire,
-        "iat": datetime.now(timezone.utc),
+        "iat": now_utc,
     }
+    if settings.jwt_expire_minutes > 0:
+        payload["exp"] = now_utc + timedelta(minutes=settings.jwt_expire_minutes)
     if extra_claims:
         payload.update(extra_claims)
     return jwt.encode(payload, settings.jwt_secret_key, algorithm="HS256")

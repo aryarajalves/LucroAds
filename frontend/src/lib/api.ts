@@ -1,5 +1,10 @@
-const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:8042").replace(/\/$/, "");
+const RAW_API_URL = import.meta.env.VITE_API_URL;
+const API_BASE = (RAW_API_URL === undefined ? "http://localhost:8042" : RAW_API_URL).replace(/\/$/, "");
 const TOKEN_KEY = "utmfy_access_token";
+
+export function getApiBase(): string {
+  return API_BASE;
+}
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);

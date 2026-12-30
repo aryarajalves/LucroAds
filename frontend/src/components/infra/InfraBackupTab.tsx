@@ -9,7 +9,7 @@ import {
   Loader2,
 } from "lucide-react";
 
-import { apiRequest, formatDateTimeBR, getStoredToken } from "../../lib/api";
+import { apiRequest, formatDateTimeBR, getApiBase, getStoredToken } from "../../lib/api";
 import { BackupOverview, BackupRecord, PaginatedResponse } from "../../types/api";
 import { ConfirmModal } from "../ConfirmModal";
 import { Modal } from "../Modal";
@@ -114,7 +114,7 @@ export const InfraBackupTab: React.FC = () => {
     if (!file) return;
     setUploading(true);
     try {
-      const apiBase = (import.meta.env.VITE_API_URL || "http://localhost:8042").replace(/\/$/, "");
+      const apiBase = getApiBase();
       const formData = new FormData();
       formData.append("file", file);
       const token = getStoredToken();
@@ -139,7 +139,7 @@ export const InfraBackupTab: React.FC = () => {
 
   const handleDownload = async (rec: BackupRecord) => {
     try {
-      const apiBase = (import.meta.env.VITE_API_URL || "http://localhost:8042").replace(/\/$/, "");
+      const apiBase = getApiBase();
       const token = getStoredToken();
       const res = await fetch(`${apiBase}/api/backups/${rec.id}/download`, {
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,

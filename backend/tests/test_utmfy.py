@@ -1290,3 +1290,24 @@ def test_campaign_category_hidden_and_summary_toggle():
         "/api/meta/campaigns?preset=today&include_hidden=true&category=leads", headers=headers
     )
     assert [i["name"] for i in r_hid.json()["items"]] == ["Distribuição de Conteúdo"]
+
+
+def test_jwt_expire_minutes_zero_creates_non_expiring_token(monkeypatch):
+    """Valida que JWT_EXPIRE_MINUTES=0 gera token válido sem claim exp, e >0 gera com exp."""
+    from app.core.security import create_access_token, decode_access_token
+
+    monkeypatch.setenv("JWT_EXPIRE_MINUTES", "60")
+    get_settings.cache_clear()
+    tok_exp = create_access_token(subject="1", role="super_admin")
+    dec_exp = decode_access_token(tok_exp)
+    assert dec_exp is not None
+    assert "exp" in dec_exp
+
+    monkeypatch.setenv("JWT_EXPIRE_MINUTES", "0")
+    get_settings.cache_clear()
+    tok_inf = create_access_token(subject="1", role="super_admin")
+    dec_inf = decode_access_token(tok_inf)
+    assert dec_inf is not None
+    assert "exp" not in dec_inf
+
+    get_settings.cache_clear()

@@ -1,0 +1,135 @@
+version: "3.7"
+
+# ==============================================================================
+# Stack de Produção - LucroAds (Docker Swarm + Traefik)
+# ==============================================================================
+# Observações:
+# 1. O banco de dados PostgreSQL é externo (já existente na infraestrutura / Swarm).
+# 2. A imagem all-in-one (aryalvesfernandes/lucro-ads:1.0.1) executa o Frontend
+#    (Nginx na porta 80) e o Backend (FastAPI/Uvicorn interno na porta 8000) juntos.
+#    Todas as chamadas /api/* são redirecionadas internamente pelo Nginx.
+# 3. Todas as variáveis de ambiente estão declaradas explicitamente abaixo.
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. Serviço Principal LucroAds (Frontend Nginx + Backend FastAPI)
+  # ----------------------------------------------------------------------------
+  lucroads_app:
+    # Imagem oficial all-in-one do LucroAds (Frontend + Backend)
+    image: ${LUCROADS_IMAGE:-aryalvesfernandes/lucro-ads:1.0.1}
+    # Define o hostname do container no Swarm
+    hostname: "{{.Service.Name}}.{{.Task.Slot}}"
+    # Volumes (Backups locais de fallback e socket Docker para aba Servidor & Logs)
+    volumes:
+      - lucroads_backups:/app/backups_local
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # Rede do Swarm
+    networks:
+      - network_swarm_public
+    # Variáveis de Ambiente do LucroAds
+    environment:
+      #########################################################
+      # Configurações Gerais da Aplicação #####################
+      #########################################################
+      - TZ=America/Sao_Paulo
+      - APP_ENV=production
+      - APP_DOMAIN=${APP_DOMAIN:-lucroads.seudominio.com}
+      - CORS_ORIGINS=${CORS_ORIGINS:-https://${APP_DOMAIN:-lucroads.seudominio.com}}
+      - UVICORN_WORKERS=${UVICORN_WORKERS:-2}
+
+      #########################################################
+      # Configuração do Banco de Dados (PostgreSQL Externo) ###
+      #########################################################
+      # Exemplo: postgresql+psycopg://usuario:senha@postgres:5432/lucroads_db
+      - DATABASE_URL=${DATABASE_URL}
+
+      #########################################################
+      # Configurações de Segurança e Autenticação (JWT) #######
+      #########################################################
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      # Validade em minutos (padrão: 1440 = 24h; 0 = sem expiração)
+      - JWT_EXPIRE_MINUTES=${JWT_EXPIRE_MINUTES:-1440}
+
+      #########################################################
+      # Credenciais Iniciais do Super Administrador ###########
+      #########################################################
+      - INITIAL_SUPERADMIN_NAME=${INITIAL_SUPERADMIN_NAME:-Super Admin}
+      - INITIAL_SUPERADMIN_EMAIL=${INITIAL_SUPERADMIN_EMAIL:-admin@seudominio.com}
+      - INITIAL_SUPERADMIN_PASSWORD=${INITIAL_SUPERADMIN_PASSWORD}
+
+      #########################################################
+      # Meta Ads (Facebook / Instagram Marketing API) #########
+      #########################################################
+      # Opcional no .env: também pode ser configurado direto pela interface
+      - META_APP_ID=${META_APP_ID:-}
+      - META_APP_SECRET=${META_APP_SECRET:-}
+      - META_ACCESS_TOKEN=${META_ACCESS_TOKEN:-}
+      - META_API_VERSION=${META_API_VERSION:-v21.0}
+      - META_AD_ACCOUNT_IDS=${META_AD_ACCOUNT_IDS:-}
+      - META_SYNC_INTERVAL_MINUTES=${META_SYNC_INTERVAL_MINUTES:-15}
+
+      #########################################################
+      # ZapJords (Encaminhamento de Vendas - Hotmart) #########
+      #########################################################
+      # Segredo compartilhado enviado no header X-ZAPJORDS-SECRET
+      - ZAPJORDS_WEBHOOK_SECRET=${ZAPJORDS_WEBHOOK_SECRET:-}
+
+      #########################################################
+      # Armazenamento em Nuvem / Backups (Backblaze B2 / S3) ##
+      #########################################################
+      - B2_ENDPOINT_URL=${B2_ENDPOINT_URL:-https://s3.us-west-004.backblazeb2.com}
+      - B2_REGION=${B2_REGION:-us-west-004}
+      - B2_KEY_ID=${B2_KEY_ID:-}
+      - B2_APPLICATION_KEY=${B2_APPLICATION_KEY:-}
+      - B2_BUCKET_NAME=${B2_BUCKET_NAME:-}
+      - B2_BACKUP_PREFIX=${B2_BACKUP_PREFIX:-lucroads/backups/}
+
+      #########################################################
+      # Leitura de Logs Docker (Aba Servidor & Logs) ##########
+      #########################################################
+      - DOCKER_BACKEND_CONTAINER=${DOCKER_BACKEND_CONTAINER:-lucroads_app}
+      - DOCKER_FRONTEND_CONTAINER=${DOCKER_FRONTEND_CONTAINER:-lucroads_app}
+    # Modo de Deploy no Swarm
+    deploy:
+      mode: replicated
+      replicas: ${APP_REPLICAS:-1}
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1536M
+      labels:
+        # Habilita o Traefik para o LucroAds (Frontend + /api/)
+        - traefik.enable=true
+        # Define as regras de roteamento do Traefik
+        - traefik.http.routers.lucroads.rule=Host(`${APP_DOMAIN:-lucroads.seudominio.com}`)
+        # Define o entrypoint seguro com SSL
+        - traefik.http.routers.lucroads.entrypoints=websecure
+        # Certificado SSL Let's Encrypt
+        - traefik.http.routers.lucroads.tls.certresolver=letsencryptresolver
+        # Define o serviço do Traefik
+        - traefik.http.routers.lucroads.service=lucroads
+        # Porta interna do Nginx (serve o Frontend e faz proxy de /api/ para o FastAPI)
+        - traefik.http.services.lucroads.loadbalancer.server.port=80
+        - traefik.http.services.lucroads.loadbalancer.passHostHeader=true
+
+# ==============================================================================
+# Definição Global dos Volumes do LucroAds
+# ==============================================================================
+volumes:
+  # Volume para fallback local de backups do PostgreSQL
+  lucroads_backups:
+    external: false
+    name: lucroads_backups
+
+# ==============================================================================
+# Definição Global da Rede Swarm
+# ==============================================================================
+networks:
+  # Rede pública existente para comunicação com Traefik e Postgres externo
+  network_swarm_public:
+    external: true
+    name: network_swarm_public

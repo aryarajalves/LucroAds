@@ -83,7 +83,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 settings = get_settings()
 app = FastAPI(
     title="LucroAds Analytics API",
-    version="1.0.0",
+    version="1.0.1",
     lifespan=lifespan,
 )
 
