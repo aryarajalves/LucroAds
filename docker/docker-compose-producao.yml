@@ -5,7 +5,7 @@ version: "3.7"
 # ==============================================================================
 # Observações:
 # 1. O banco de dados PostgreSQL é externo (já existente na infraestrutura / Swarm).
-# 2. A imagem all-in-one (aryalvesfernandes/lucro-ads:1.0.1) executa o Frontend
+# 2. A imagem all-in-one (aryalvesfernandes/lucro-ads:1.0.2) executa o Frontend
 #    (Nginx na porta 80) e o Backend (FastAPI/Uvicorn interno na porta 8000) juntos.
 #    Todas as chamadas /api/* são redirecionadas internamente pelo Nginx.
 # 3. Todas as variáveis de ambiente estão declaradas explicitamente abaixo.
@@ -17,7 +17,7 @@ services:
   # ----------------------------------------------------------------------------
   lucroads_app:
     # Imagem oficial all-in-one do LucroAds (Frontend + Backend)
-    image: ${LUCROADS_IMAGE:-aryalvesfernandes/lucro-ads:1.0.1}
+    image: ${LUCROADS_IMAGE:-aryalvesfernandes/lucro-ads:1.0.2}
     # Define o hostname do container no Swarm
     hostname: "{{.Service.Name}}.{{.Task.Slot}}"
     # Volumes (Backups locais de fallback e socket Docker para aba Servidor & Logs)

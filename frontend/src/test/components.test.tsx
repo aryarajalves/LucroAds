@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { DailyEvolutionChart } from "../components/DailyEvolutionChart";
 import { MetaBudgetModal } from "../components/MetaBudgetModal";
+import { DEFAULT_META_COLUMNS, MetaColumnsMenu } from "../components/MetaColumnsMenu";
 import { MetaSyncProgressModal } from "../components/MetaSyncProgressModal";
+import { ResetPasswordLinkModal } from "../components/ResetPasswordLinkModal";
 import { SearchableSelect } from "../components/SearchableSelect";
 import { Sidebar } from "../components/Sidebar";
 import { Topbar } from "../components/Topbar";
@@ -321,5 +323,45 @@ describe("Evolução 3 (MetaBudgetModal e DailyEvolutionChart)", () => {
     expect(screen.getByRole("button", { name: /Copiar parâmetros da Meta/i })).toBeInTheDocument();
     expect(screen.getByText(/Script de Repasse de UTMs para Quiz/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copiar script React/i })).toBeInTheDocument();
+  });
+
+  it("renderiza ResetPasswordLinkModal com link completo, botão copiar e link do WhatsApp", () => {
+    render(
+      <ResetPasswordLinkModal
+        data={{
+          token: "tok_abc_1234567890123456",
+          reset_path: "/redefinir-senha?token=tok_abc_1234567890123456",
+          expires_at: "2026-12-30T21:40:00-03:00",
+          user_name: "Jordão",
+          user_email: "jordao@gmail.com",
+          whatsapp: "+55 48 8866-8693",
+        }}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Link de Redefinição de Senha")).toBeInTheDocument();
+    expect(screen.getByText("Jordão")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Copiar Link/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Enviar no WhatsApp/i })).toHaveAttribute(
+      "href",
+      expect.stringContaining("https://wa.me/554888668693")
+    );
+  });
+
+  it("abre MetaColumnsMenu, alterna coluna e restaura padrão", () => {
+    const onToggle = vi.fn();
+    const onReset = vi.fn();
+    render(
+      <MetaColumnsMenu
+        visibleColumns={DEFAULT_META_COLUMNS}
+        onToggleColumn={onToggle}
+        onResetDefaults={onReset}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Colunas/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Impressões/i }));
+    expect(onToggle).toHaveBeenCalledWith("impressions");
+    fireEvent.click(screen.getByRole("button", { name: /Padrão/i }));
+    expect(onReset).toHaveBeenCalledTimes(1);
   });
 });

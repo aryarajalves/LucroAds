@@ -48,6 +48,13 @@ def _validate_zapjords_secret(db: Session, provided: Optional[str]) -> bool:
     return hmac.compare_digest(expected, provided.strip())
 
 
+def _get_public_base_url(request: Request) -> str:
+    """Constrói a URL pública respeitando X-Forwarded-Proto do Traefik/Nginx."""
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    return f"{proto}://{host}".rstrip("/")
+
+
 @router.get("/integrations", response_model=List[IntegrationStatusOut])
 def list_integrations(
     request: Request,
@@ -62,7 +69,7 @@ def list_integrations(
     zap_secret = _get_effective_zapjords_secret(db)
     accounts_count = db.query(AdAccount).filter(AdAccount.platform == "meta").count()
 
-    base_url = str(request.base_url).rstrip("/")
+    base_url = _get_public_base_url(request)
 
     return [
         IntegrationStatusOut(
@@ -250,7 +257,7 @@ def update_zapjords_integration(
     db.commit()
     db.refresh(cfg)
 
-    base_url = str(request.base_url).rstrip("/")
+    base_url = _get_public_base_url(request)
     return IntegrationStatusOut(
         platform="zapjords",
         is_connected=cfg.is_connected,

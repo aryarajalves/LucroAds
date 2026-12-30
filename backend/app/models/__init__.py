@@ -4,10 +4,11 @@ from app.models.backup import BackupRecord, BackupSetting
 from app.models.infra import InfraAlertSetting, InfraMetricPeak
 from app.models.integration import IntegrationConfig
 from app.models.sales import Expense, FinanceSetting, Order, Product
-from app.models.user import User
+from app.models.user import PasswordResetToken, User
 
 __all__ = [
     "User",
+    "PasswordResetToken",
     "IntegrationConfig",
     "AdAccount",
     "AdCampaign",

@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Loader2, Pencil, Search, Trash2, UserPlus } from "lucide-react";
+import { KeyRound, Loader2, Pencil, Search, Trash2, UserPlus } from "lucide-react";
 
 import { apiRequest } from "../lib/api";
 import { PaginatedResponse, User } from "../types/api";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { ResetLinkData, ResetPasswordLinkModal } from "../components/ResetPasswordLinkModal";
 import { SearchableSelect } from "../components/SearchableSelect";
 import { useToast } from "../components/ToastProvider";
 import { UserFormModal } from "../components/UserFormModal";
@@ -55,6 +56,8 @@ export const UsuariosPage: React.FC = () => {
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [resettingUserId, setResettingUserId] = useState<number | null>(null);
+  const [resetLinkData, setResetLinkData] = useState<ResetLinkData | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -88,6 +91,24 @@ export const UsuariosPage: React.FC = () => {
       showToast(err instanceof Error ? err.message : "Erro ao excluir usuário.", "error");
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleGenerateResetLink = async (u: User) => {
+    setResettingUserId(u.id);
+    try {
+      const res = await apiRequest<ResetLinkData>(`/api/users/${u.id}/reset-password-link`, {
+        method: "POST",
+      });
+      setResetLinkData(res);
+      showToast(`Link de redefinição gerado para ${u.name}!`, "success");
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Erro ao gerar link de redefinição.",
+        "error"
+      );
+    } finally {
+      setResettingUserId(null);
     }
   };
 
@@ -237,6 +258,20 @@ export const UsuariosPage: React.FC = () => {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
+                              disabled={resettingUserId === u.id}
+                              onClick={() => handleGenerateResetLink(u)}
+                              title="Gerar link para o usuário redefinir a senha"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-xs font-medium text-blue-700 disabled:opacity-60"
+                            >
+                              {resettingUserId === u.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <KeyRound className="w-3.5 h-3.5" />
+                              )}
+                              Redefinir senha
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => {
                                 setEditingUser(u);
                                 setFormOpen(true);
@@ -307,6 +342,8 @@ export const UsuariosPage: React.FC = () => {
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
       />
+
+      <ResetPasswordLinkModal data={resetLinkData} onClose={() => setResetLinkData(null)} />
     </div>
   );
 };

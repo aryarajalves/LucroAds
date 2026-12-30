@@ -202,3 +202,23 @@ class MetaEntityUpdateRequest(BaseModel):
 class MetaCampaignLocalUpdateRequest(BaseModel):
     category: Optional[Literal["sales", "leads", "content"]] = None
     is_hidden: Optional[bool] = None
+
+
+class ResetPasswordConfirmRequest(BaseModel):
+    token: str = Field(..., min_length=16, max_length=256)
+    new_password: str = Field(..., min_length=12, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_strong_password(cls, value: str) -> str:
+        if len(value) < 12:
+            raise ValueError("A senha deve ter no mínimo 12 caracteres.")
+        if not re.search(r"[A-Z]", value):
+            raise ValueError("A senha deve conter pelo menos uma letra maiúscula.")
+        if not re.search(r"[a-z]", value):
+            raise ValueError("A senha deve conter pelo menos uma letra minúscula.")
+        if not re.search(r"\d", value):
+            raise ValueError("A senha deve conter pelo menos um número.")
+        if not re.search(r"[^A-Za-z0-9]", value):
+            raise ValueError("A senha deve conter pelo menos um caractere especial.")
+        return value

@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2, Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
 
 import { formatDateTimeBR } from "../lib/api";
+import { MetaColumnKey, MetaColumnsMenu } from "./MetaColumnsMenu";
 import { SearchableSelect } from "./SearchableSelect";
 
 const PERIOD_OPTIONS = [
@@ -55,6 +56,9 @@ interface MetaFiltersBarProps {
   onPresetChange: (v: string) => void;
   onAdAccountChange: (v: string) => void;
   onProductChange: (v: string) => void;
+  visibleColumns: Record<MetaColumnKey, boolean>;
+  onToggleColumn: (key: MetaColumnKey) => void;
+  onResetColumns: () => void;
 }
 
 export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
@@ -80,6 +84,9 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
   onPresetChange,
   onAdAccountChange,
   onProductChange,
+  visibleColumns,
+  onToggleColumn,
+  onResetColumns,
 }) => {
   return (
     <>
@@ -136,6 +143,11 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
           <span className="text-xs text-slate-500">
             Última sincronização: {formatDateTimeBR(lastSyncAt)}
           </span>
+          <MetaColumnsMenu
+            visibleColumns={visibleColumns}
+            onToggleColumn={onToggleColumn}
+            onResetDefaults={onResetColumns}
+          />
           <div className="w-36">
             <SearchableSelect
               value={syncDays}

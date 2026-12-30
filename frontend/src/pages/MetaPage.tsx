@@ -17,10 +17,12 @@ import {
   PageKey,
 } from "../types/api";
 import { MetaBudgetModal } from "../components/MetaBudgetModal";
+import { DEFAULT_META_COLUMNS, MetaColumnKey } from "../components/MetaColumnsMenu";
 import { MetaDataTable, MetaSortKey } from "../components/MetaDataTable";
 import { MetaFiltersBar } from "../components/MetaFiltersBar";
 import { MetaSyncProgressModal } from "../components/MetaSyncProgressModal";
 import { useToast } from "../components/ToastProvider";
+import { DEFAULT_AUTO_REFRESH_MS, useAutoRefresh } from "../hooks/useAutoRefresh";
 
 interface MetaPageProps {
   onNavigate: (page: PageKey) => void;
@@ -46,6 +48,17 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 const META_LEVEL_KEY = "utmfy_meta_level";
+const META_COLUMNS_KEY = "lucroads_meta_columns_v1";
+
+function getSavedMetaColumns(): Record<MetaColumnKey, boolean> {
+  try {
+    const raw = localStorage.getItem(META_COLUMNS_KEY);
+    if (!raw) return { ...DEFAULT_META_COLUMNS };
+    return { ...DEFAULT_META_COLUMNS, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_META_COLUMNS };
+  }
+}
 
 function getSavedMetaLevel(): MetaLevel {
   const v = localStorage.getItem(META_LEVEL_KEY) as MetaLevel | null;
@@ -84,6 +97,22 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [budgetTarget, setBudgetTarget] = useState<MetaRow | null>(null);
   const [savingBudget, setSavingBudget] = useState(false);
+  const [visibleColumns, setVisibleColumns] =
+    useState<Record<MetaColumnKey, boolean>>(getSavedMetaColumns);
+
+  const handleToggleColumn = (key: MetaColumnKey) => {
+    setVisibleColumns((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      localStorage.setItem(META_COLUMNS_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const handleResetColumns = () => {
+    const next = { ...DEFAULT_META_COLUMNS };
+    setVisibleColumns(next);
+    localStorage.setItem(META_COLUMNS_KEY, JSON.stringify(next));
+  };
 
   const loadFilters = useCallback(() => {
     apiRequest<DashboardFiltersData>("/api/dashboard/filters")
@@ -91,58 +120,52 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
       .catch(() => {});
   }, []);
 
-  const loadTable = useCallback(() => {
-    setLoading(true);
-    const params = new URLSearchParams({
-      preset,
-      page: String(page),
-      limit: "20",
-      sort_by: sortBy,
-      sort_dir: sortDir,
-      include_hidden: String(includeHidden),
-    });
-    if (search.trim()) params.set("search", search.trim());
-    if (statusFilter !== "ALL") params.set("status", statusFilter);
-    if (categoryFilter !== "ALL") params.set("category", categoryFilter);
-    if (adAccountId) params.set("ad_account_id", adAccountId);
-    if (productId) params.set("product_id", productId);
-    if ((level === "adsets" || level === "ads") && drillCampaign) {
-      params.set("campaign_id", String(drillCampaign.id));
-    }
-    if (level === "ads" && drillAdSet) {
-      params.set("ad_set_id", String(drillAdSet.id));
-    }
+  const loadTable = useCallback(
+    (silent = false) => {
+      if (!silent) setLoading(true);
+      const params = new URLSearchParams({
+        preset,
+        page: String(page),
+        limit: "20",
+        sort_by: sortBy,
+        sort_dir: sortDir,
+        include_hidden: String(includeHidden),
+      });
+      if (search.trim()) params.set("search", search.trim());
+      if (statusFilter !== "ALL") params.set("status", statusFilter);
+      if (categoryFilter !== "ALL") params.set("category", categoryFilter);
+      if (adAccountId) params.set("ad_account_id", adAccountId);
+      if (productId) params.set("product_id", productId);
+      if ((level === "adsets" || level === "ads") && drillCampaign) {
+        params.set("campaign_id", String(drillCampaign.id));
+      }
+      if (level === "ads" && drillAdSet) {
+        params.set("ad_set_id", String(drillAdSet.id));
+      }
 
-    apiRequest<MetaLevelResponse>(`/api/meta/${level}?${params.toString()}`)
-      .then(setTableData)
-      .catch((err) =>
-        showToast(err instanceof Error ? err.message : "Erro ao carregar dados da Meta.", "error")
-      )
-      .finally(() => setLoading(false));
-  }, [
-    level,
-    preset,
-    page,
-    sortBy,
-    sortDir,
-    includeHidden,
-    search,
-    statusFilter,
-    categoryFilter,
-    adAccountId,
-    productId,
-    drillCampaign,
-    drillAdSet,
-    showToast,
-  ]);
+      return apiRequest<MetaLevelResponse>(`/api/meta/${level}?${params.toString()}`)
+        .then(setTableData)
+        .catch((err) => {
+          if (!silent) showToast(err instanceof Error ? err.message : "Erro ao carregar dados da Meta.", "error");
+        })
+        .finally(() => {
+          if (!silent) setLoading(false);
+        });
+    },
+    [level, preset, page, sortBy, sortDir, includeHidden, search, statusFilter, categoryFilter, adAccountId, productId, drillCampaign, drillAdSet, showToast]
+  );
 
-  useEffect(() => {
-    loadFilters();
-  }, [loadFilters]);
+  useEffect(() => { loadFilters(); }, [loadFilters]);
+  useEffect(() => { loadTable(); }, [loadTable]);
 
-  useEffect(() => {
-    loadTable();
-  }, [loadTable]);
+  useAutoRefresh(
+    () => {
+      loadFilters();
+      return loadTable(true);
+    },
+    DEFAULT_AUTO_REFRESH_MS,
+    !syncing && !budgetTarget
+  );
 
   const handleTabChange = (next: MetaLevel) => {
     setLevel(next);
@@ -382,6 +405,9 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
             setProductId(v);
             setPage(1);
           }}
+          visibleColumns={visibleColumns}
+          onToggleColumn={handleToggleColumn}
+          onResetColumns={handleResetColumns}
         />
 
         {hasDrill && (
@@ -436,6 +462,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
           sortBy={sortBy}
           sortDir={sortDir}
           togglingId={togglingId}
+          visibleColumns={visibleColumns}
           onSort={handleSort}
           onDrillDown={handleDrillDown}
           onToggleStatus={handleToggleStatus}

@@ -4,7 +4,7 @@ set -e
 WORKERS="${UVICORN_WORKERS:-1}"
 
 echo "[LucroAds] Iniciando backend FastAPI (workers=${WORKERS}) na porta interna 8000..."
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers "${WORKERS}" &
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers "${WORKERS}" --proxy-headers --forwarded-allow-ips="*" &
 BACKEND_PID=$!
 
 echo "[LucroAds] Iniciando Nginx (Frontend + Proxy /api/) na porta 80..."

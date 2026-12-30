@@ -1,6 +1,9 @@
+import hashlib
 import logging
 import math
-from typing import Literal, Optional
+import secrets
+from datetime import timedelta
+from typing import Any, Dict, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import case
@@ -8,8 +11,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_admin
 from app.core.security import hash_password
+from app.core.timezone import now_business
 from app.db.session import get_db
-from app.models import User
+from app.models import PasswordResetToken, User
 from app.schemas.schemas import PaginatedResponse, UserCreate, UserOut, UserUpdate
 
 logger = logging.getLogger(__name__)
@@ -181,3 +185,59 @@ def delete_user(
     db.delete(user)
     db.commit()
     logger.info("Usuário excluído: id=%s por admin_id=%s", user_id, current_admin.id)
+
+
+@router.post("/{user_id}/reset-password-link")
+def generate_password_reset_link(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_admin: User = Depends(require_admin),
+) -> Dict[str, Any]:
+    """Gera link temporário (24h, uso único) para o usuário redefinir a própria senha."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado.")
+
+    if user.role == "super_admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="O usuário Super Admin é protegido e não pode ter senha redefinida por link.",
+        )
+
+    now_sp = now_business()
+    # Invalida links pendentes anteriores deste usuário
+    (
+        db.query(PasswordResetToken)
+        .filter(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .update({"used_at": now_sp}, synchronize_session=False)
+    )
+
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    expires_at = now_sp + timedelta(hours=24)
+
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token_hash=token_hash,
+            expires_at=expires_at,
+        )
+    )
+    db.commit()
+
+    logger.info(
+        "Link de redefinição de senha gerado para user_id=%s por admin_id=%s (expira em 24h).",
+        user.id,
+        current_admin.id,
+    )
+    return {
+        "token": raw_token,
+        "reset_path": f"/redefinir-senha?token={raw_token}",
+        "expires_at": expires_at.isoformat(),
+        "user_name": user.name,
+        "user_email": user.email,
+        "whatsapp": user.whatsapp,
+    }

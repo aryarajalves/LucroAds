@@ -1,7 +1,8 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator, Dict
+from datetime import datetime, timedelta
+from typing import AsyncGenerator, Dict, Optional
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +13,7 @@ from app.core.config import get_settings
 from app.core.timezone import now_business
 from app.db.migrations import run_schema_migrations, seed_initial_data
 from app.db.session import SessionLocal, engine
+from app.models import IntegrationConfig
 from app.services.backup_service import get_or_create_backup_settings, run_backup_now
 from app.services.meta_sync import MetaAdsSyncService, get_effective_meta_credentials
 
@@ -19,6 +21,9 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
+# Evita exposição de access_token em URLs de requisições externas (Meta Graph API)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
@@ -41,18 +46,47 @@ async def _backup_scheduler_loop() -> None:
             logger.error("Erro no agendador automático de backups: %s", exc)
 
 
+def is_meta_sync_due(
+    last_sync_at: Optional[datetime],
+    interval_min: int,
+    now: Optional[datetime] = None,
+) -> bool:
+    """Retorna True se já decorreu o intervalo configurado desde o último sync salvo no banco."""
+    if interval_min <= 0:
+        return False
+    if last_sync_at is None:
+        return True
+    ref_now = now or now_business()
+    if last_sync_at.tzinfo is None and ref_now.tzinfo is not None:
+        last_sync_at = last_sync_at.replace(tzinfo=ref_now.tzinfo)
+    elif last_sync_at.tzinfo is not None and ref_now.tzinfo is None:
+        ref_now = ref_now.replace(tzinfo=last_sync_at.tzinfo)
+    return (ref_now - last_sync_at) >= timedelta(minutes=interval_min)
+
+
 async def _meta_sync_scheduler_loop() -> None:
-    """Sincroniza automaticamente os gastos da Meta Ads conforme META_SYNC_INTERVAL_MINUTES."""
+    """Sincroniza automaticamente os gastos da Meta Ads respeitando o last_sync_at salvo no banco."""
     interval_min = get_settings().meta_sync_interval_minutes
     if interval_min <= 0:
         return
+    # Checagem inicial rápida (10s após startup) e depois a cada 60s
+    sleep_seconds = 10
     while True:
         try:
-            await asyncio.sleep(interval_min * 60)
+            await asyncio.sleep(sleep_seconds)
+            sleep_seconds = 60
             db = SessionLocal()
             try:
                 token, _, _ = get_effective_meta_credentials(db)
-                if token:
+                if not token:
+                    continue
+                cfg = (
+                    db.query(IntegrationConfig)
+                    .filter(IntegrationConfig.platform == "meta")
+                    .first()
+                )
+                last_sync = cfg.last_sync_at if cfg else None
+                if is_meta_sync_due(last_sync, interval_min):
                     logger.info("Executando sincronização automática da Meta Ads (últimos 7 dias).")
                     await MetaAdsSyncService().sync_all(db=db, days_back=7)
             finally:
@@ -83,7 +117,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
 settings = get_settings()
 app = FastAPI(
     title="LucroAds Analytics API",
-    version="1.0.1",
+    version="1.0.2",
     lifespan=lifespan,
 )
 

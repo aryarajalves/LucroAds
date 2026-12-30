@@ -9,6 +9,7 @@ import { Topbar } from "./components/Topbar";
 import { ConfiguracoesPage } from "./pages/ConfiguracoesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MetaPage } from "./pages/MetaPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { ResumoPage } from "./pages/ResumoPage";
 import { ServidorLogsPage } from "./pages/ServidorLogsPage";
 import { UsuariosPage } from "./pages/UsuariosPage";
@@ -42,6 +43,9 @@ function canUserAccessPage(user: User, page: PageKey): boolean {
 }
 
 const AppShell: React.FC = () => {
+  const [isResetRoute, setIsResetRoute] = useState(
+    () => window.location.pathname === "/redefinir-senha"
+  );
   const [user, setUser] = useState<User | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [activePage, setActivePage] = useState<PageKey>(getInitialPage);
@@ -84,6 +88,17 @@ const AppShell: React.FC = () => {
     setStoredToken(null);
     setUser(null);
   };
+
+  if (isResetRoute) {
+    return (
+      <ResetPasswordPage
+        onBackToLogin={() => {
+          window.history.replaceState({}, "", "/");
+          setIsResetRoute(false);
+        }}
+      />
+    );
+  }
 
   if (checkingAuth) {
     return (

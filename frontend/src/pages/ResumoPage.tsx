@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Info, LayoutDashboard, Loader2, TrendingUp } from "lucide-react";
 
 import { apiRequest, formatBRL } from "../lib/api";
@@ -6,6 +6,7 @@ import { DashboardFiltersData, DashboardSummary } from "../types/api";
 import { DailyEvolutionChart } from "../components/DailyEvolutionChart";
 import { SearchableSelect } from "../components/SearchableSelect";
 import { useToast } from "../components/ToastProvider";
+import { DEFAULT_AUTO_REFRESH_MS, useAutoRefresh } from "../hooks/useAutoRefresh";
 
 type ResumoTab = "overview" | "evolution";
 
@@ -77,36 +78,47 @@ export const ResumoPage: React.FC = () => {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadFilters = useCallback(() => {
     apiRequest<DashboardFiltersData>("/api/dashboard/filters")
       .then(setFiltersData)
       .catch(() => {});
   }, []);
 
+  const loadSummary = useCallback(
+    (silent = false) => {
+      if (!silent) setLoading(true);
+      const params = new URLSearchParams({ preset, include_non_sales: String(includeNonSales) });
+      if (adAccountId) params.set("ad_account_id", adAccountId);
+      if (trafficSource) params.set("traffic_source", trafficSource);
+      if (platform) params.set("platform", platform);
+      if (productId) params.set("product_id", productId);
+
+      return apiRequest<DashboardSummary>(`/api/dashboard/summary?${params.toString()}`)
+        .then(setSummary)
+        .catch((err) => {
+          if (!silent) {
+            showToast(err instanceof Error ? err.message : "Erro ao carregar resumo.", "error");
+          }
+        })
+        .finally(() => {
+          if (!silent) setLoading(false);
+        });
+    },
+    [preset, adAccountId, trafficSource, platform, productId, includeNonSales, showToast]
+  );
+
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    const params = new URLSearchParams({ preset, include_non_sales: String(includeNonSales) });
-    if (adAccountId) params.set("ad_account_id", adAccountId);
-    if (trafficSource) params.set("traffic_source", trafficSource);
-    if (platform) params.set("platform", platform);
-    if (productId) params.set("product_id", productId);
+    loadFilters();
+  }, [loadFilters]);
 
-    apiRequest<DashboardSummary>(`/api/dashboard/summary?${params.toString()}`)
-      .then((data) => {
-        if (active) setSummary(data);
-      })
-      .catch((err) => {
-        if (active) showToast(err instanceof Error ? err.message : "Erro ao carregar resumo.", "error");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+  useEffect(() => {
+    loadSummary();
+  }, [loadSummary]);
 
-    return () => {
-      active = false;
-    };
-  }, [preset, adAccountId, trafficSource, platform, productId, includeNonSales, showToast]);
+  useAutoRefresh(() => {
+    loadFilters();
+    return loadSummary(true);
+  }, DEFAULT_AUTO_REFRESH_MS);
 
   const kpis = summary?.kpis;
   const accountOptions = [

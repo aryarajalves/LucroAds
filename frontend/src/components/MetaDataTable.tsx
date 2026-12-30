@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Eye, EyeOff, Loader2, Pencil } from "l
 
 import { formatBRL, formatDateTimeBR } from "../lib/api";
 import { MetaLevel, MetaLevelResponse, MetaRow } from "../types/api";
+import { MetaColumnKey } from "./MetaColumnsMenu";
 
 const CATEGORY_BADGE: Record<string, { label: string; cls: string }> = {
   sales: { label: "Vendas", cls: "bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100" },
@@ -30,6 +31,7 @@ interface MetaDataTableProps {
   sortBy: MetaSortKey;
   sortDir: "asc" | "desc";
   togglingId: number | null;
+  visibleColumns: Record<MetaColumnKey, boolean>;
   onSort: (col: MetaSortKey) => void;
   onDrillDown: (row: { id: number; name: string }) => void;
   onToggleStatus: (row: MetaRow) => void;
@@ -55,6 +57,7 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
   sortBy,
   sortDir,
   togglingId,
+  visibleColumns,
   onSort,
   onDrillDown,
   onToggleStatus,
@@ -74,111 +77,188 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
     );
   };
 
+  const colCount =
+    2 + Object.values(visibleColumns).filter(Boolean).length;
+
   return (
     <>
       <div className="overflow-x-auto">
         <table className="w-full text-sm text-left">
           <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
             <tr>
-              {(
-                [
-                  { key: "status", label: "Status", align: "left" },
-                  { key: "name", label: tabLabel, align: "left" },
-                  { key: "budget", label: "Orçamento", align: "right" },
-                ] as { key: MetaSortKey; label: string; align: "left" | "right" }[]
-              ).map((col) => (
-                <th
-                  key={col.key}
-                  className={`px-4 py-3 font-semibold ${col.align === "right" ? "text-right" : ""}`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSort(col.key)}
-                    className={`group inline-flex items-center gap-1 hover:text-slate-800 ${
-                      col.align === "right" ? "justify-end" : ""
-                    }`}
-                  >
-                    <span>{col.label}</span>
-                    {renderSortIcon(col.key)}
-                  </button>
-                </th>
-              ))}
-              <th className="px-4 py-3 font-semibold">Últ. Atualização</th>
-              <th className="px-4 py-3 font-semibold text-right">
+              <th className="px-3 py-3 font-semibold whitespace-nowrap">
                 <button
                   type="button"
-                  onClick={() => onSort("sales")}
+                  onClick={() => onSort("status")}
                   className="group inline-flex items-center gap-1 hover:text-slate-800"
                 >
-                  <span>Vendas</span>
-                  {renderSortIcon("sales")}
+                  <span>Status</span>
+                  {renderSortIcon("status")}
                 </button>
               </th>
-              <th className="px-4 py-3 font-semibold text-right">CPA</th>
-              {(
-                [
-                  { key: "spend", label: "Gastos" },
-                  { key: "revenue", label: "Faturamento" },
-                  { key: "profit", label: "Lucro" },
-                  { key: "roas", label: "ROAS" },
-                ] as { key: MetaSortKey; label: string }[]
-              ).map((col) => (
-                <th key={col.key} className="px-4 py-3 font-semibold text-right">
+              <th className="px-3 py-3 font-semibold whitespace-nowrap">
+                <button
+                  type="button"
+                  onClick={() => onSort("name")}
+                  className="group inline-flex items-center gap-1 hover:text-slate-800"
+                >
+                  <span>{tabLabel}</span>
+                  {renderSortIcon("name")}
+                </button>
+              </th>
+              {visibleColumns.budget && (
+                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
                   <button
                     type="button"
-                    onClick={() => onSort(col.key)}
-                    className="group inline-flex items-center gap-1 hover:text-slate-800"
+                    onClick={() => onSort("budget")}
+                    className="group inline-flex items-center gap-1 hover:text-slate-800 justify-end"
                   >
-                    <span>{col.label}</span>
-                    {renderSortIcon(col.key)}
+                    <span>Orçamento</span>
+                    {renderSortIcon("budget")}
                   </button>
                 </th>
-              ))}
+              )}
+              {visibleColumns.last_sync && (
+                <th className="px-3 py-3 font-semibold whitespace-nowrap">Últ. Atualização</th>
+              )}
+              {visibleColumns.sales && (
+                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onSort("sales")}
+                    className="group inline-flex items-center gap-1 hover:text-slate-800"
+                  >
+                    <span>Vendas</span>
+                    {renderSortIcon("sales")}
+                  </button>
+                </th>
+              )}
+              {visibleColumns.cpa && (
+                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">CPA</th>
+              )}
+              {visibleColumns.spend && (
+                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onSort("spend")}
+                    className="group inline-flex items-center gap-1 hover:text-slate-800"
+                  >
+                    <span>Gastos</span>
+                    {renderSortIcon("spend")}
+                  </button>
+                </th>
+              )}
+              {visibleColumns.revenue && (
+                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onSort("revenue")}
+                    className="group inline-flex items-center gap-1 hover:text-slate-800"
+                  >
+                    <span>Faturamento</span>
+                    {renderSortIcon("revenue")}
+                  </button>
+                </th>
+              )}
+              {visibleColumns.profit && (
+                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onSort("profit")}
+                    className="group inline-flex items-center gap-1 hover:text-slate-800"
+                  >
+                    <span>Lucro</span>
+                    {renderSortIcon("profit")}
+                  </button>
+                </th>
+              )}
+              {visibleColumns.roas && (
+                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => onSort("roas")}
+                    className="group inline-flex items-center gap-1 hover:text-slate-800"
+                  >
+                    <span>ROAS</span>
+                    {renderSortIcon("roas")}
+                  </button>
+                </th>
+              )}
+              {visibleColumns.impressions && (
+                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">Impressões</th>
+              )}
+              {visibleColumns.clicks && (
+                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">Cliques</th>
+              )}
             </tr>
           </thead>
 
           <tbody className="divide-y divide-slate-100">
             <tr className="bg-slate-50/70 font-semibold text-slate-800">
-              <td className="px-4 py-3 text-slate-400">N/A</td>
-              <td className="px-4 py-3">
+              <td className="px-3 py-2.5 text-slate-400 whitespace-nowrap">N/A</td>
+              <td className="px-3 py-2.5 whitespace-nowrap">
                 {tableData?.total ?? 0} {tabPlural}
               </td>
-              <td className="px-4 py-3 text-right">
-                {formatBRL(tableData?.summary.budget_cents ?? 0)}
-              </td>
-              <td className="px-4 py-3 text-slate-400">N/A</td>
-              <td className="px-4 py-3 text-right">{tableData?.summary.sales_count ?? 0}</td>
-              <td className="px-4 py-3 text-right">
-                {tableData?.summary.cpa_cents != null
-                  ? formatBRL(tableData.summary.cpa_cents)
-                  : "N/A"}
-              </td>
-              <td className="px-4 py-3 text-right">
-                {formatBRL(tableData?.summary.spend_cents ?? 0)}
-              </td>
-              <td className="px-4 py-3 text-right">
-                {formatBRL(tableData?.summary.revenue_cents ?? 0)}
-              </td>
-              <td className="px-4 py-3 text-right">
-                {formatBRL(tableData?.summary.profit_cents ?? 0)}
-              </td>
-              <td className="px-4 py-3 text-right">
-                {tableData?.summary.roas != null
-                  ? `${tableData.summary.roas.toFixed(2)}x`
-                  : "N/A"}
-              </td>
+              {visibleColumns.budget && (
+                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                  {formatBRL(tableData?.summary.budget_cents ?? 0)}
+                </td>
+              )}
+              {visibleColumns.last_sync && (
+                <td className="px-3 py-2.5 text-slate-400 whitespace-nowrap">N/A</td>
+              )}
+              {visibleColumns.sales && (
+                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                  {tableData?.summary.sales_count ?? 0}
+                </td>
+              )}
+              {visibleColumns.cpa && (
+                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                  {tableData?.summary.cpa_cents != null
+                    ? formatBRL(tableData.summary.cpa_cents)
+                    : "N/A"}
+                </td>
+              )}
+              {visibleColumns.spend && (
+                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                  {formatBRL(tableData?.summary.spend_cents ?? 0)}
+                </td>
+              )}
+              {visibleColumns.revenue && (
+                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                  {formatBRL(tableData?.summary.revenue_cents ?? 0)}
+                </td>
+              )}
+              {visibleColumns.profit && (
+                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                  {formatBRL(tableData?.summary.profit_cents ?? 0)}
+                </td>
+              )}
+              {visibleColumns.roas && (
+                <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                  {tableData?.summary.roas != null
+                    ? `${tableData.summary.roas.toFixed(2)}x`
+                    : "N/A"}
+                </td>
+              )}
+              {visibleColumns.impressions && (
+                <td className="px-3 py-2.5 text-right text-slate-400 whitespace-nowrap">—</td>
+              )}
+              {visibleColumns.clicks && (
+                <td className="px-3 py-2.5 text-right text-slate-400 whitespace-nowrap">—</td>
+              )}
             </tr>
 
             {loading ? (
               <tr>
-                <td colSpan={10} className="px-4 py-10 text-center text-slate-400">
+                <td colSpan={colCount} className="px-4 py-10 text-center text-slate-400">
                   <Loader2 className="w-5 h-5 animate-spin inline mr-2" />
                   Carregando...
                 </td>
               </tr>
             ) : !tableData || tableData.items.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-4 py-10 text-center text-slate-400">
+                <td colSpan={colCount} className="px-4 py-10 text-center text-slate-400">
                   Nenhum registro encontrado para os filtros selecionados.
                 </td>
               </tr>
@@ -199,7 +279,7 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
                       row.is_hidden ? "opacity-60 bg-slate-50/40" : ""
                     }`}
                   >
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       {canToggle ? (
                         <button
                           type="button"
@@ -239,7 +319,7 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-800 max-w-sm">
+                    <td className="px-3 py-2.5 font-medium text-slate-800 max-w-[260px]">
                       <div className="flex items-center gap-2 min-w-0">
                         {level !== "ads" ? (
                           <button
@@ -290,55 +370,83 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
                         )}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right text-slate-700">
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        <span>{formatBRL(row.budget_cents)}</span>
-                        {canEditBudget && (
-                          <button
-                            type="button"
-                            onClick={() => onEditBudget(row)}
-                            title="Editar orçamento diário na Meta Ads"
-                            aria-label={`Editar orçamento de ${row.name}`}
-                            className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
-                      {formatDateTimeBR(row.last_sync_at)}
-                    </td>
-                    <td className="px-4 py-3 text-right text-slate-700">{row.sales_count}</td>
-                    <td className="px-4 py-3 text-right text-slate-700">
-                      {row.cpa_cents != null ? formatBRL(row.cpa_cents) : "N/A"}
-                    </td>
-                    <td className="px-4 py-3 text-right text-slate-700">
-                      {formatBRL(row.spend_cents)}
-                    </td>
-                    <td className="px-4 py-3 text-right text-slate-700">
-                      {formatBRL(row.revenue_cents)}
-                    </td>
-                    <td
-                      className={`px-4 py-3 text-right font-medium ${
-                        isNonSalesCampaign && row.sales_count === 0
-                          ? "text-slate-500"
-                          : row.profit_cents > 0
-                            ? "text-emerald-600"
-                            : row.profit_cents < 0
-                              ? "text-red-600"
-                              : "text-slate-700"
-                      }`}
-                    >
-                      {formatBRL(row.profit_cents)}
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium text-slate-800">
-                      {isNonSalesCampaign && row.sales_count === 0
-                        ? "—"
-                        : row.roas != null
-                          ? `${row.roas.toFixed(2)}x`
-                          : "N/A"}
-                    </td>
+                    {visibleColumns.budget && (
+                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <span>{formatBRL(row.budget_cents)}</span>
+                          {canEditBudget && (
+                            <button
+                              type="button"
+                              onClick={() => onEditBudget(row)}
+                              title="Editar orçamento diário na Meta Ads"
+                              aria-label={`Editar orçamento de ${row.name}`}
+                              className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                    {visibleColumns.last_sync && (
+                      <td className="px-3 py-2.5 text-xs text-slate-500 whitespace-nowrap">
+                        {formatDateTimeBR(row.last_sync_at)}
+                      </td>
+                    )}
+                    {visibleColumns.sales && (
+                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
+                        {row.sales_count}
+                      </td>
+                    )}
+                    {visibleColumns.cpa && (
+                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
+                        {row.cpa_cents != null ? formatBRL(row.cpa_cents) : "N/A"}
+                      </td>
+                    )}
+                    {visibleColumns.spend && (
+                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
+                        {formatBRL(row.spend_cents)}
+                      </td>
+                    )}
+                    {visibleColumns.revenue && (
+                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
+                        {formatBRL(row.revenue_cents)}
+                      </td>
+                    )}
+                    {visibleColumns.profit && (
+                      <td
+                        className={`px-3 py-2.5 text-right font-medium whitespace-nowrap ${
+                          isNonSalesCampaign && row.sales_count === 0
+                            ? "text-slate-500"
+                            : row.profit_cents > 0
+                              ? "text-emerald-600"
+                              : row.profit_cents < 0
+                                ? "text-red-600"
+                                : "text-slate-700"
+                        }`}
+                      >
+                        {formatBRL(row.profit_cents)}
+                      </td>
+                    )}
+                    {visibleColumns.roas && (
+                      <td className="px-3 py-2.5 text-right font-medium text-slate-800 whitespace-nowrap">
+                        {isNonSalesCampaign && row.sales_count === 0
+                          ? "—"
+                          : row.roas != null
+                            ? `${row.roas.toFixed(2)}x`
+                            : "N/A"}
+                      </td>
+                    )}
+                    {visibleColumns.impressions && (
+                      <td className="px-3 py-2.5 text-right text-slate-600 whitespace-nowrap">
+                        {row.impressions.toLocaleString("pt-BR")}
+                      </td>
+                    )}
+                    {visibleColumns.clicks && (
+                      <td className="px-3 py-2.5 text-right text-slate-600 whitespace-nowrap">
+                        {row.clicks.toLocaleString("pt-BR")}
+                      </td>
+                    )}
                   </tr>
                 );
               })

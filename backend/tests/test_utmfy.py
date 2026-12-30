@@ -1311,3 +1311,90 @@ def test_jwt_expire_minutes_zero_creates_non_expiring_token(monkeypatch):
     assert "exp" not in dec_inf
 
     get_settings.cache_clear()
+
+
+def test_password_reset_link_single_use_and_argon2id():
+    """Cenário de risco: Super Admin bloqueado, link anterior invalidado, Argon2id e uso único."""
+    client = TestClient(app)
+    headers = _auth_headers(client)
+
+    users = client.get("/api/users", headers=headers).json()["items"]
+    super_id = users[0]["id"]
+    assert client.post(f"/api/users/{super_id}/reset-password-link", headers=headers).status_code == 403
+
+    r_u = client.post(
+        "/api/users",
+        headers=headers,
+        json={
+            "name": "Jordao Teste",
+            "email": "jordao.reset@utmfy.local",
+            "whatsapp": "+55 48 99999-8888",
+            "password": "SenhaInicial@2026!",
+            "role": "admin",
+        },
+    )
+    assert r_u.status_code == 201
+    uid = r_u.json()["id"]
+
+    r_link1 = client.post(f"/api/users/{uid}/reset-password-link", headers=headers)
+    assert r_link1.status_code == 200
+    tok1 = r_link1.json()["token"]
+
+    r_link2 = client.post(f"/api/users/{uid}/reset-password-link", headers=headers)
+    assert r_link2.status_code == 200
+    tok2 = r_link2.json()["token"]
+
+    assert client.get(f"/api/auth/reset-password/validate?token={tok1}").status_code == 400
+    r_val2 = client.get(f"/api/auth/reset-password/validate?token={tok2}")
+    assert r_val2.status_code == 200
+    assert r_val2.json()["user_email"] == "jordao.reset@utmfy.local"
+
+    r_conf = client.post(
+        "/api/auth/reset-password/confirm",
+        json={"token": tok2, "new_password": "NovaSenhaForte@2027!"},
+    )
+    assert r_conf.status_code == 200
+
+    assert (
+        client.post(
+            "/api/auth/reset-password/confirm",
+            json={"token": tok2, "new_password": "OutraSenhaForte@2028!"},
+        ).status_code
+        == 400
+    )
+
+    db = TestingSessionLocal()
+    try:
+        u_db = db.query(User).filter(User.id == uid).first()
+        assert u_db is not None
+        assert u_db.password_hash.startswith("$argon2id$")
+    finally:
+        db.close()
+
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "jordao.reset@utmfy.local", "password": "SenhaInicial@2026!"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "jordao.reset@utmfy.local", "password": "NovaSenhaForte@2027!"},
+        ).status_code
+        == 200
+    )
+
+
+def test_integrations_webhook_url_respects_forwarded_https():
+    """Regressão: atrás de Traefik/Nginx com X-Forwarded-Proto=https, webhook_url deve sair com https://."""
+    client = TestClient(app)
+    headers = _auth_headers(client)
+    headers["X-Forwarded-Proto"] = "https"
+    headers["X-Forwarded-Host"] = "lucroadscrassus.aryaraj.shop"
+
+    res = client.get("/api/integrations", headers=headers)
+    assert res.status_code == 200
+    zap = next(i for i in res.json() if i["platform"] == "zapjords")
+    assert zap["webhook_url"] == "https://lucroadscrassus.aryaraj.shop/api/webhooks/zapjords"
