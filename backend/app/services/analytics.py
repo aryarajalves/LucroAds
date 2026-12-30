@@ -70,6 +70,48 @@ def get_dashboard_summary(
             func.sum(case((Order.status == "approved", 1), else_=0)), 0
         ).label("approved_count"),
         func.coalesce(
+            func.sum(
+                case(
+                    ((Order.status == "approved") & (Order.is_order_bump.is_(False)), 1),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("main_sales_count"),
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        (Order.status == "approved") & (Order.is_order_bump.is_(False)),
+                        Order.net_amount_cents,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("main_revenue_cents"),
+        func.coalesce(
+            func.sum(
+                case(
+                    ((Order.status == "approved") & (Order.is_order_bump.is_(True)), 1),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("order_bump_count"),
+        func.coalesce(
+            func.sum(
+                case(
+                    (
+                        (Order.status == "approved") & (Order.is_order_bump.is_(True)),
+                        Order.net_amount_cents,
+                    ),
+                    else_=0,
+                )
+            ),
+            0,
+        ).label("order_bump_revenue_cents"),
+        func.coalesce(
             func.sum(case((Order.status.in_(["refunded", "chargeback"]), 1), else_=0)), 0
         ).label("refunded_count"),
         func.coalesce(
@@ -83,6 +125,13 @@ def get_dashboard_summary(
     pending_sales_cents = int(agg_orders.pending_rev or 0)
     refunded_sales_cents = int(agg_orders.refunded_rev or 0)
     approved_count = int(agg_orders.approved_count or 0)
+    main_sales_count = int(agg_orders.main_sales_count or 0)
+    main_revenue_cents = int(agg_orders.main_revenue_cents or 0)
+    order_bump_count = int(agg_orders.order_bump_count or 0)
+    order_bump_revenue_cents = int(agg_orders.order_bump_revenue_cents or 0)
+    order_bump_rate_percent = (
+        round((order_bump_count / main_sales_count) * 100, 1) if main_sales_count > 0 else 0.0
+    )
     refunded_count = int(agg_orders.refunded_count or 0)
     pending_count = int(agg_orders.pending_count or 0)
 
@@ -185,9 +234,9 @@ def get_dashboard_summary(
     total_closed = approved_count + refunded_count
     refund_rate_percent = round((refunded_count / total_closed) * 100, 1) if total_closed > 0 else 0.0
 
-    # 7. Vendas por Produto (Top 20)
+    # 7. Vendas por Produto — Principal vs Order Bumps separados (Top 20 cada)
     by_prod_rows = (
-        order_q.filter(Order.status == "approved")
+        order_q.filter(Order.status == "approved", Order.is_order_bump.is_(False))
         .with_entities(
             Order.product_id,
             Order.product_name,
@@ -207,6 +256,31 @@ def get_dashboard_summary(
             "net_revenue_cents": int(row.net_rev or 0),
         }
         for row in by_prod_rows
+    ]
+
+    ob_prod_rows = (
+        order_q.filter(Order.status == "approved", Order.is_order_bump.is_(True))
+        .with_entities(
+            Order.product_id,
+            Order.product_name,
+            func.count(Order.id).label("orders_count"),
+            func.coalesce(func.sum(Order.net_amount_cents), 0).label("net_rev"),
+            func.coalesce(func.sum(Order.gross_amount_cents), 0).label("gross_rev"),
+        )
+        .group_by(Order.product_id, Order.product_name)
+        .order_by(func.sum(Order.net_amount_cents).desc(), Order.product_name.asc())
+        .limit(20)
+        .all()
+    )
+    order_bumps_by_product = [
+        {
+            "product_id": row.product_id,
+            "product_name": row.product_name,
+            "orders_count": int(row.orders_count or 0),
+            "net_revenue_cents": int(row.net_rev or 0),
+            "gross_revenue_cents": int(row.gross_rev or 0),
+        }
+        for row in ob_prod_rows
     ]
 
     # 8. Série diária (Gastos x Faturamento x Lucro) agregada no banco
@@ -301,10 +375,16 @@ def get_dashboard_summary(
             "refund_rate_percent": refund_rate_percent,
             "platform_fees_cents": platform_fees_cents,
             "approved_orders_count": approved_count,
+            "main_sales_count": main_sales_count,
+            "main_revenue_cents": main_revenue_cents,
+            "order_bump_count": order_bump_count,
+            "order_bump_revenue_cents": order_bump_revenue_cents,
+            "order_bump_rate_percent": order_bump_rate_percent,
             "pending_orders_count": pending_count,
             "refunded_orders_count": refunded_count,
         },
         "sales_by_product": sales_by_product,
+        "order_bumps_by_product": order_bumps_by_product,
         "daily_series": daily_series,
         "excluded_spend_cents": excluded_spend_cents,
         "include_non_sales": include_non_sales,
@@ -368,7 +448,15 @@ def list_meta_level_paginated(
 
     order_subq_base = db.query(
         order_fk.label("eid"),
-        func.count(Order.id).label("sales_count"),
+        func.coalesce(
+            func.sum(case((Order.is_order_bump.is_(False), 1), else_=0)), 0
+        ).label("sales_count"),
+        func.coalesce(
+            func.sum(case((Order.is_order_bump.is_(True), 1), else_=0)), 0
+        ).label("order_bump_count"),
+        func.coalesce(
+            func.sum(case((Order.is_order_bump.is_(True), Order.net_amount_cents), else_=0)), 0
+        ).label("order_bump_revenue"),
         func.coalesce(func.sum(Order.net_amount_cents), 0).label("revenue"),
     ).filter(
         Order.order_date >= dt_start,
@@ -388,6 +476,8 @@ def list_meta_level_paginated(
     ic_col = func.coalesce(spend_subq.c.initiate_checkout, 0)
     eff_clicks_col = case((link_clicks_col > 0, link_clicks_col), else_=clicks_col)
     sales_col = func.coalesce(sales_subq.c.sales_count, 0)
+    ob_count_col = func.coalesce(sales_subq.c.order_bump_count, 0)
+    ob_rev_col = func.coalesce(sales_subq.c.order_bump_revenue, 0)
     revenue_col = func.coalesce(sales_subq.c.revenue, 0)
     profit_col = revenue_col - spend_col
     active_rank = case((entity_model.status == "ACTIVE", 0), else_=1)
@@ -410,6 +500,8 @@ def list_meta_level_paginated(
             lpv_col.label("landing_page_views"),
             ic_col.label("initiate_checkout"),
             sales_col.label("sales_count"),
+            ob_count_col.label("order_bump_count"),
+            ob_rev_col.label("order_bump_revenue_cents"),
             revenue_col.label("revenue_cents"),
         )
         .outerjoin(spend_subq, entity_model.id == spend_subq.c.eid)
@@ -455,6 +547,8 @@ def list_meta_level_paginated(
     sum_row = base_q.with_entities(
         func.coalesce(func.sum(budget_col), 0).label("t_budget"),
         func.coalesce(func.sum(sales_col), 0).label("t_sales"),
+        func.coalesce(func.sum(ob_count_col), 0).label("t_ob_count"),
+        func.coalesce(func.sum(ob_rev_col), 0).label("t_ob_rev"),
         func.coalesce(func.sum(spend_col), 0).label("t_spend"),
         func.coalesce(func.sum(revenue_col), 0).label("t_revenue"),
         func.coalesce(func.sum(impressions_col), 0).label("t_impressions"),
@@ -466,6 +560,8 @@ def list_meta_level_paginated(
 
     totals_budget = int(sum_row.t_budget or 0)
     totals_sales = int(sum_row.t_sales or 0)
+    totals_ob_count = int(sum_row.t_ob_count or 0)
+    totals_ob_rev = int(sum_row.t_ob_rev or 0)
     totals_spend = int(sum_row.t_spend or 0)
     totals_revenue = int(sum_row.t_revenue or 0)
     totals_profit = totals_revenue - totals_spend
@@ -483,6 +579,8 @@ def list_meta_level_paginated(
         "name": entity_model.name,
         "budget": budget_col,
         "sales": sales_col,
+        "order_bumps": ob_count_col,
+        "order_bump_revenue": ob_rev_col,
         "revenue": revenue_col,
         "profit": profit_col,
         "roas": case((spend_col > 0, (revenue_col * 1.0) / spend_col), else_=-1.0),
@@ -519,6 +617,8 @@ def list_meta_level_paginated(
         spend_c = int(row.spend_cents or 0)
         rev_c = int(row.revenue_cents or 0)
         sales_c = int(row.sales_count or 0)
+        ob_c = int(row.order_bump_count or 0)
+        ob_rev_c = int(row.order_bump_revenue_cents or 0)
         impressions_v = int(row.impressions or 0)
         clicks_v = int(row.clicks or 0)
         link_clicks_v = int(row.link_clicks or 0)
@@ -548,6 +648,8 @@ def list_meta_level_paginated(
                 "budget_cents": budget_c,
                 "last_sync_at": ent.last_sync_at.isoformat() if ent.last_sync_at else None,
                 "sales_count": sales_c,
+                "order_bump_count": ob_c,
+                "order_bump_revenue_cents": ob_rev_c,
                 "cpa_cents": cpa_c,
                 "spend_cents": spend_c,
                 "revenue_cents": rev_c,
@@ -575,6 +677,8 @@ def list_meta_level_paginated(
         "summary": {
             "budget_cents": totals_budget,
             "sales_count": totals_sales,
+            "order_bump_count": totals_ob_count,
+            "order_bump_revenue_cents": totals_ob_rev,
             "cpa_cents": int(round(totals_spend / totals_sales)) if totals_sales > 0 else None,
             "spend_cents": totals_spend,
             "revenue_cents": totals_revenue,

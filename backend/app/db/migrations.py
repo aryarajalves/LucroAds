@@ -30,6 +30,8 @@ REQUIRED_COLUMNS: Dict[str, List[Tuple[str, str, str]]] = {
         ("attributed_campaign_id", "INTEGER", "INTEGER"),
         ("attributed_ad_set_id", "INTEGER", "INTEGER"),
         ("attributed_ad_id", "INTEGER", "INTEGER"),
+        ("is_order_bump", "BOOLEAN NOT NULL DEFAULT FALSE", "BOOLEAN NOT NULL DEFAULT 0"),
+        ("parent_transaction_id", "VARCHAR(128)", "VARCHAR(128)"),
     ],
     "ad_campaigns": [
         ("category", "VARCHAR(24) NOT NULL DEFAULT 'sales'", "VARCHAR(24) NOT NULL DEFAULT 'sales'"),
@@ -56,6 +58,11 @@ def run_schema_migrations(engine: Engine) -> None:
             had_campaign_category = any(
                 c["name"] == "category" for c in inspector.get_columns("ad_campaigns")
             )
+        had_order_bump_col = False
+        if inspector.has_table("orders"):
+            had_order_bump_col = any(
+                c["name"] == "is_order_bump" for c in inspector.get_columns("orders")
+            )
 
         for table_name, columns in REQUIRED_COLUMNS.items():
             if not inspector.has_table(table_name):
@@ -80,6 +87,32 @@ def run_schema_migrations(engine: Engine) -> None:
                             f"ADD COLUMN IF NOT EXISTS {col_name} {pg_def}"
                         )
                     )
+
+        if inspector.has_table("orders"):
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_orders_is_order_bump "
+                    "ON orders (is_order_bump)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_orders_parent_transaction_id "
+                    "ON orders (parent_transaction_id)"
+                )
+            )
+            if not had_order_bump_col:
+                true_lit = "1" if dialect == "sqlite" else "TRUE"
+                conn.execute(
+                    text(
+                        f"UPDATE orders SET is_order_bump = {true_lit} "
+                        "WHERE platform = 'hotmart' AND ("
+                        "external_transaction_id LIKE '%C2' "
+                        "OR external_transaction_id LIKE '%C3' "
+                        "OR external_transaction_id LIKE '%C4'"
+                        ")"
+                    )
+                )
 
         if inspector.has_table("ad_campaigns"):
             conn.execute(

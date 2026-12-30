@@ -5,6 +5,8 @@ export type MetaColumnKey =
   | "budget"
   | "last_sync"
   | "sales"
+  | "order_bumps"
+  | "order_bump_revenue"
   | "cpa"
   | "spend"
   | "revenue"
@@ -24,6 +26,8 @@ export const DEFAULT_META_COLUMNS: Record<MetaColumnKey, boolean> = {
   budget: true,
   last_sync: false,
   sales: true,
+  order_bumps: true,
+  order_bump_revenue: false,
   cpa: true,
   spend: true,
   revenue: true,
@@ -44,6 +48,8 @@ export const DEFAULT_META_COLUMN_ORDER: MetaColumnKey[] = [
   "budget",
   "last_sync",
   "sales",
+  "order_bumps",
+  "order_bump_revenue",
   "cpa",
   "spend",
   "revenue",
@@ -64,6 +70,8 @@ const COLUMN_LABELS: Record<MetaColumnKey, string> = {
   budget: "Orçamento",
   last_sync: "Últ. Atualização",
   sales: "Vendas",
+  order_bumps: "Order Bumps",
+  order_bump_revenue: "Fat. Order Bump",
   cpa: "CPA",
   spend: "Gastos",
   revenue: "Faturamento",

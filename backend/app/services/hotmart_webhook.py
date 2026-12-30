@@ -320,6 +320,12 @@ def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
     fee_cents = max(gross_cents - net_cents, 0)
     currency = str(price_obj.get("currency_value") or "BRL")[:10]
 
+    # Identificação de Order Bump (Hotmart data.purchase.order_bump)
+    order_bump_obj = purchase.get("order_bump") if isinstance(purchase.get("order_bump"), dict) else {}
+    parent_tx_raw = str(order_bump_obj.get("parent_purchase_transaction") or "").strip()
+    parent_tx_id = parent_tx_raw[:128] if parent_tx_raw and parent_tx_raw != tx_id else None
+    is_order_bump = bool(order_bump_obj.get("is_order_bump", False)) or bool(parent_tx_id)
+
     # UTMs e atribuição
     tracking_input: Dict[str, Any] = {}
     tracking_input.update(origin if isinstance(origin, dict) else {})
@@ -330,6 +336,19 @@ def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
     utms = _parse_utms_from_tracking(tracking_input)
 
     acc_id, camp_id, adset_id, ad_id = _attribute_order_to_ads(db, utms)
+
+    # Se o Order Bump veio sem UTMs/sck, herda a atribuição da venda principal (parent_transaction_id)
+    if not camp_id and parent_tx_id:
+        parent_order = (
+            db.query(Order)
+            .filter(Order.platform == "hotmart", Order.external_transaction_id == parent_tx_id)
+            .first()
+        )
+        if parent_order and parent_order.attributed_campaign_id:
+            acc_id = parent_order.attributed_account_id
+            camp_id = parent_order.attributed_campaign_id
+            adset_id = parent_order.attributed_ad_set_id
+            ad_id = parent_order.attributed_ad_id
 
     ordered_at = _parse_timestamp_sp(purchase.get("order_date") or payload.get("creation_date"))
     approved_at = (
@@ -357,6 +376,8 @@ def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
             net_amount_cents=net_cents,
             platform_fee_cents=fee_cents,
             currency=currency,
+            is_order_bump=is_order_bump,
+            parent_transaction_id=parent_tx_id,
             utm_source=utms["utm_source"],
             utm_medium=utms["utm_medium"],
             utm_campaign=utms["utm_campaign"],
@@ -400,6 +421,10 @@ def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
             order.attributed_campaign_id = camp_id
             order.attributed_ad_set_id = adset_id
             order.attributed_ad_id = ad_id
+        if is_order_bump and not order.is_order_bump:
+            order.is_order_bump = True
+        if parent_tx_id and not order.parent_transaction_id:
+            order.parent_transaction_id = parent_tx_id
 
     # Atualiza status da integração Hotmart
     cfg = db.query(IntegrationConfig).filter(IntegrationConfig.platform == "hotmart").first()

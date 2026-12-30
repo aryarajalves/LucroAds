@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Tuple
@@ -551,6 +552,136 @@ class MetaAdsSyncService:
                 or getattr(entity, "lifetime_budget_cents", 0)
                 or 0,
                 "last_sync_at": entity.last_sync_at.isoformat() if entity.last_sync_at else None,
+            }
+        finally:
+            if own_client:
+                await client.aclose()
+
+    async def get_ad_creative_preview(self, db: Session, ad_id: int) -> Dict[str, Any]:
+        """Busca sob demanda na Meta Graph API a mídia (vídeo/imagem) e copy do anúncio sem salvar em disco."""
+        ad_obj = db.query(AdCreative).filter(AdCreative.id == ad_id).first()
+        if not ad_obj:
+            raise LookupError("Anúncio não encontrado.")
+
+        token, _, api_version = get_effective_meta_credentials(db)
+        if not token:
+            raise ValueError("Token da Meta Ads não configurado ou desativado.")
+
+        base_url = f"https://graph.facebook.com/{api_version}"
+        own_client = self._external_client is None
+        client = self._external_client or httpx.AsyncClient()
+
+        try:
+            ad_resp = await client.get(
+                f"{base_url}/{ad_obj.external_id}",
+                params={
+                    "fields": (
+                        "id,name,status,effective_status,"
+                        "creative{id,name,title,body,thumbnail_url,image_url,video_id,"
+                        "call_to_action_type,object_story_spec}"
+                    ),
+                    "access_token": token,
+                },
+                timeout=20.0,
+            )
+            if ad_resp.status_code >= 400:
+                try:
+                    err = ad_resp.json().get("error", {}).get("message") or ad_resp.text
+                except Exception:
+                    err = ad_resp.text
+                raise RuntimeError(f"Meta API recusou consulta do anúncio: {err}")
+
+            ad_data = ad_resp.json()
+            creative = ad_data.get("creative") or {}
+            story_spec = creative.get("object_story_spec") or {}
+            video_data = story_spec.get("video_data") or {}
+            link_data = story_spec.get("link_data") or {}
+
+            video_id = str(creative.get("video_id") or video_data.get("video_id") or "").strip() or None
+            image_url = (
+                creative.get("image_url")
+                or video_data.get("image_url")
+                or link_data.get("picture")
+                or creative.get("thumbnail_url")
+            )
+            primary_text = (
+                creative.get("body")
+                or video_data.get("message")
+                or link_data.get("message")
+                or ""
+            )
+            headline = (
+                creative.get("title")
+                or video_data.get("title")
+                or link_data.get("name")
+                or ""
+            )
+            cta = (
+                creative.get("call_to_action_type")
+                or (video_data.get("call_to_action") or {}).get("type")
+                or (link_data.get("call_to_action") or {}).get("type")
+                or None
+            )
+
+            video_url: Optional[str] = None
+            video_length_sec: Optional[float] = None
+            preview_iframe_src: Optional[str] = None
+
+            if video_id:
+                try:
+                    vid_resp = await client.get(
+                        f"{base_url}/{video_id}",
+                        params={"fields": "source,picture,length,title", "access_token": token},
+                        timeout=15.0,
+                    )
+                    if vid_resp.status_code == 200:
+                        v_data = vid_resp.json()
+                        src_val = v_data.get("source")
+                        if isinstance(src_val, str) and src_val.startswith("https://"):
+                            video_url = src_val
+                        if not image_url and isinstance(v_data.get("picture"), str):
+                            image_url = v_data.get("picture")
+                        if v_data.get("length") is not None:
+                            try:
+                                video_length_sec = round(float(v_data["length"]), 1)
+                            except (ValueError, TypeError):
+                                video_length_sec = None
+                except Exception as vid_exc:
+                    logger.warning("Não foi possível obter source do vídeo %s: %s", video_id, vid_exc)
+
+            # Fallback: preview oficial da Meta caso não haja video_url direta
+            if not video_url:
+                try:
+                    prev_resp = await client.get(
+                        f"{base_url}/{ad_obj.external_id}/previews",
+                        params={"ad_format": "MOBILE_FEED_STANDARD", "access_token": token},
+                        timeout=15.0,
+                    )
+                    if prev_resp.status_code == 200:
+                        prev_list = prev_resp.json().get("data") or []
+                        if prev_list and isinstance(prev_list[0].get("body"), str):
+                            m = re.search(r'src="(https://[^"]+)"', prev_list[0]["body"])
+                            if m:
+                                preview_iframe_src = m.group(1).replace("&amp;", "&")
+                except Exception as prev_exc:
+                    logger.warning("Falha ao buscar preview iframe do anúncio %s: %s", ad_obj.external_id, prev_exc)
+
+            media_type = "video" if (video_id or video_url) else ("image" if image_url else "unknown")
+
+            return {
+                "ad_id": ad_obj.id,
+                "external_id": ad_obj.external_id,
+                "name": ad_obj.name,
+                "status": ad_obj.status,
+                "media_type": media_type,
+                "video_id": video_id,
+                "video_url": video_url,
+                "video_length_sec": video_length_sec,
+                "image_url": image_url if isinstance(image_url, str) and image_url.startswith("https://") else None,
+                "preview_iframe_src": preview_iframe_src,
+                "primary_text": primary_text,
+                "headline": headline,
+                "cta": cta,
             }
         finally:
             if own_client:

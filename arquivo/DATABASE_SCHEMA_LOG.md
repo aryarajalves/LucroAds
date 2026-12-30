@@ -17,3 +17,12 @@
   - `initiate_checkout` (`BIGINT NOT NULL DEFAULT 0` / SQLite `INTEGER NOT NULL DEFAULT 0`) — finalizações de compra iniciadas (Meta Insights `actions`)
 - **Auto-migração no startup:** incluída em `REQUIRED_COLUMNS["ad_metrics_daily"]` de `backend/app/db/migrations.py` (executada no `lifespan` do `backend/app/main.py`).
 - **Script rastreável:** `backend/scripts/2026_12_30_add_ad_metrics_funnel_columns.py`
+
+## 2026-12-30 — Separação de Order Bumps (`orders`)
+- **Tabela afetada:** `orders`
+- **Colunas adicionadas:**
+  - `is_order_bump` (`BOOLEAN NOT NULL DEFAULT FALSE` / SQLite `0`) — identifica se o pedido é um Order Bump (`data.purchase.order_bump.is_order_bump`)
+  - `parent_transaction_id` (`VARCHAR(128)`) — código da transação principal vinculada ao Order Bump (`data.purchase.order_bump.parent_purchase_transaction`)
+- **Índices:** `ix_orders_is_order_bump`, `ix_orders_parent_transaction_id`
+- **Auto-migração no startup:** incluída em `REQUIRED_COLUMNS["orders"]` de `backend/app/db/migrations.py` (executada no `lifespan` do `backend/app/main.py`), com backfill único para transações Hotmart já existentes terminadas em `C2`/`C3`/`C4`.
+- **Script rastreável:** `backend/scripts/2026_12_30_add_order_bump_columns.py`

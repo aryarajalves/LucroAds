@@ -9,6 +9,7 @@ import {
   MetaRow,
   PageKey,
 } from "../types/api";
+import { MetaAdPreviewModal } from "../components/MetaAdPreviewModal";
 import { MetaBudgetModal } from "../components/MetaBudgetModal";
 import { MetaDataTable, MetaSortKey } from "../components/MetaDataTable";
 import { MetaDrillBreadcrumb } from "../components/MetaDrillBreadcrumb";
@@ -80,6 +81,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [budgetTarget, setBudgetTarget] = useState<MetaRow | null>(null);
   const [savingBudget, setSavingBudget] = useState(false);
+  const [previewAd, setPreviewAd] = useState<MetaRow | null>(null);
   const {
     visibleColumns,
     columnOrder,
@@ -138,7 +140,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
       return loadTable(true);
     },
     DEFAULT_AUTO_REFRESH_MS,
-    !syncing && !budgetTarget
+    !syncing && !budgetTarget && !previewAd
   );
 
   const handleTabChange = (next: MetaLevel) => {
@@ -418,11 +420,14 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
           onEditBudget={setBudgetTarget}
           onCycleCategory={handleCycleCategory}
           onToggleHidden={handleToggleHidden}
+          onPreviewAd={setPreviewAd}
           onPageChange={setPage}
         />
       </div>
 
       <MetaSyncProgressModal isOpen={syncing} />
+
+      <MetaAdPreviewModal ad={previewAd} onClose={() => setPreviewAd(null)} />
 
       <MetaBudgetModal
         isOpen={Boolean(budgetTarget)}

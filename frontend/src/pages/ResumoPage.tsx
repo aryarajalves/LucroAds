@@ -1,20 +1,21 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Info, LayoutDashboard, Loader2, TrendingUp } from "lucide-react";
+import { Info, LayoutDashboard, Loader2, Sparkles, TrendingUp } from "lucide-react";
 
 import { apiRequest, formatBRL } from "../lib/api";
 import { DashboardFiltersData, DashboardSummary } from "../types/api";
 import { DailyEvolutionChart } from "../components/DailyEvolutionChart";
+import { ResumoOrderBumpsTab } from "../components/ResumoOrderBumpsTab";
 import { SearchableSelect } from "../components/SearchableSelect";
 import { useToast } from "../components/ToastProvider";
 import { DEFAULT_AUTO_REFRESH_MS, useAutoRefresh } from "../hooks/useAutoRefresh";
 
-type ResumoTab = "overview" | "evolution";
+type ResumoTab = "overview" | "order_bumps" | "evolution";
 
 const RESUMO_TAB_KEY = "utmfy_resumo_tab";
 
 function getSavedResumoTab(): ResumoTab {
   const v = localStorage.getItem(RESUMO_TAB_KEY) as ResumoTab | null;
-  return v && (v === "overview" || v === "evolution") ? v : "overview";
+  return v && (v === "overview" || v === "order_bumps" || v === "evolution") ? v : "overview";
 }
 
 const PERIOD_OPTIONS = [
@@ -261,6 +262,23 @@ export const ResumoPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab("order_bumps")}
+                className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === "order_bumps"
+                    ? "border-blue-600 text-blue-600 bg-blue-50/30"
+                    : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Order Bumps</span>
+                {(kpis?.order_bump_count ?? 0) > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700">
+                    {kpis?.order_bump_count}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab("evolution")}
                 className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
                   activeTab === "evolution"
@@ -276,11 +294,13 @@ export const ResumoPage: React.FC = () => {
 
           {activeTab === "evolution" ? (
             <DailyEvolutionChart series={summary?.daily_series ?? []} />
+          ) : activeTab === "order_bumps" ? (
+            <ResumoOrderBumpsTab summary={summary} />
           ) : (
             <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
             <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-sm font-semibold text-slate-700">Vendas por Produto</h2>
+                <h2 className="text-sm font-semibold text-slate-700">Vendas por Produto (Principal)</h2>
                 <span title="Ranking de produtos com vendas aprovadas no período." className="text-slate-400">
                   <Info className="w-4 h-4" />
                 </span>

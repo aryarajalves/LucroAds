@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Eye, EyeOff, GripVertical, Loader2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Eye, EyeOff, GripVertical, Loader2, PlayCircle } from "lucide-react";
 
 import { MetaLevel, MetaLevelResponse, MetaRow } from "../types/api";
 import { useDragScroll } from "../hooks/useDragScroll";
@@ -32,6 +32,7 @@ interface MetaDataTableProps {
   onEditBudget: (row: MetaRow) => void;
   onCycleCategory?: (row: MetaRow) => void;
   onToggleHidden?: (row: MetaRow) => void;
+  onPreviewAd?: (row: MetaRow) => void;
   onPageChange: (nextPage: number) => void;
 }
 
@@ -54,6 +55,7 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
   onEditBudget,
   onCycleCategory,
   onToggleHidden,
+  onPreviewAd,
   onPageChange,
 }) => {
   const [draggedCol, setDraggedCol] = useState<MetaColumnKey | null>(null);
@@ -263,6 +265,16 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
                             className="text-left hover:text-blue-600 hover:underline truncate"
                           >
                             {row.name}
+                          </button>
+                        ) : onPreviewAd ? (
+                          <button
+                            type="button"
+                            onClick={() => onPreviewAd(row)}
+                            title="Clique para visualizar o vídeo/criativo deste anúncio"
+                            className="inline-flex items-center gap-1.5 text-left hover:text-blue-600 hover:underline min-w-0 group"
+                          >
+                            <PlayCircle className="w-4 h-4 text-blue-500 group-hover:text-blue-700 shrink-0" />
+                            <span className="truncate">{row.name}</span>
                           </button>
                         ) : (
                           <span className="truncate">{row.name}</span>

@@ -3,6 +3,7 @@ from typing import Optional
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Date,
     DateTime,
     Float,
@@ -60,6 +61,10 @@ class Order(Base):
     net_amount_cents: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     platform_fee_cents: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     currency: Mapped[str] = mapped_column(String(10), default="BRL", nullable=False)
+    is_order_bump: Mapped[bool] = mapped_column(Boolean, default=False, index=True, nullable=False)
+    parent_transaction_id: Mapped[Optional[str]] = mapped_column(
+        String(128), index=True, nullable=True
+    )
 
     # UTMs e parâmetros de rastreamento Hotmart (sck / src)
     utm_source: Mapped[Optional[str]] = mapped_column(String(255), index=True, nullable=True)

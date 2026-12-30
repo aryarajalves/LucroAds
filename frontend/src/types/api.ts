@@ -41,6 +41,11 @@ export interface DashboardSummary {
     refund_rate_percent: number;
     platform_fees_cents: number;
     approved_orders_count: number;
+    main_sales_count?: number;
+    main_revenue_cents?: number;
+    order_bump_count?: number;
+    order_bump_revenue_cents?: number;
+    order_bump_rate_percent?: number;
     pending_orders_count: number;
     refunded_orders_count: number;
   };
@@ -49,6 +54,13 @@ export interface DashboardSummary {
     product_name: string;
     orders_count: number;
     net_revenue_cents: number;
+  }[];
+  order_bumps_by_product?: {
+    product_id: number | null;
+    product_name: string;
+    orders_count: number;
+    net_revenue_cents: number;
+    gross_revenue_cents: number;
   }[];
   daily_series?: {
     date: string;
@@ -83,6 +95,8 @@ export interface MetaRow {
   budget_cents: number;
   last_sync_at: string | null;
   sales_count: number;
+  order_bump_count?: number;
+  order_bump_revenue_cents?: number;
   cpa_cents: number | null;
   spend_cents: number;
   revenue_cents: number;
@@ -104,6 +118,8 @@ export interface MetaLevelResponse extends PaginatedResponse<MetaRow> {
   summary: {
     budget_cents: number;
     sales_count: number;
+    order_bump_count?: number;
+    order_bump_revenue_cents?: number;
     cpa_cents: number | null;
     spend_cents: number;
     revenue_cents: number;
@@ -120,6 +136,22 @@ export interface MetaLevelResponse extends PaginatedResponse<MetaRow> {
     initiate_checkout?: number;
     cost_per_ic_cents?: number | null;
   };
+}
+
+export interface MetaAdPreview {
+  ad_id: number;
+  external_id: string;
+  name: string;
+  status: string;
+  media_type: "video" | "image" | "unknown" | string;
+  video_id: string | null;
+  video_url: string | null;
+  video_length_sec: number | null;
+  image_url: string | null;
+  preview_iframe_src: string | null;
+  primary_text: string;
+  headline: string;
+  cta: string | null;
 }
 
 export interface IntegrationStatus {

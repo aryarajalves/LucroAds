@@ -94,6 +94,8 @@ def meta_hierarchy(
         "name",
         "budget",
         "sales",
+        "order_bumps",
+        "order_bump_revenue",
         "revenue",
         "profit",
         "roas",
@@ -198,3 +200,19 @@ async def update_meta_entity_route(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     return {"item": updated}
+
+
+@router.get("/meta/ads/{ad_id}/preview")
+async def get_meta_ad_preview_route(
+    ad_id: int,
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """Retorna mídia (streaming direto da Meta) e copy do anúncio sob demanda sem salvar arquivos."""
+    service = MetaAdsSyncService()
+    try:
+        return await service.get_ad_creative_preview(db=db, ad_id=ad_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except (ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

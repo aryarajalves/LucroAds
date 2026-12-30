@@ -16,6 +16,8 @@ export type MetaSortKey =
   | "name"
   | "budget"
   | "sales"
+  | "order_bumps"
+  | "order_bump_revenue"
   | "spend"
   | "revenue"
   | "profit"
@@ -87,6 +89,23 @@ export const META_METRIC_COLUMNS: MetaColumnDef[] = [
     sortKey: "sales",
     renderSummary: (s) => s?.sales_count ?? 0,
     renderRow: (row) => row.sales_count,
+  },
+  {
+    key: "order_bumps",
+    label: "Order Bumps",
+    sortKey: "order_bumps",
+    renderSummary: (s) => s?.order_bump_count ?? 0,
+    renderRow: (row) => row.order_bump_count ?? 0,
+    rowClassName: (row) => ((row.order_bump_count ?? 0) > 0 ? "font-medium text-indigo-700" : "text-slate-500"),
+  },
+  {
+    key: "order_bump_revenue",
+    label: "Fat. OB",
+    sortKey: "order_bump_revenue",
+    renderSummary: (s) => formatBRL(s?.order_bump_revenue_cents ?? 0),
+    renderRow: (row) => formatBRL(row.order_bump_revenue_cents ?? 0),
+    rowClassName: (row) =>
+      (row.order_bump_revenue_cents ?? 0) > 0 ? "font-medium text-indigo-700" : "text-slate-500",
   },
   {
     key: "cpa",
