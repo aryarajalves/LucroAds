@@ -350,6 +350,13 @@ def list_meta_level_paginated(
             func.coalesce(func.sum(AdMetricDaily.spend_cents), 0).label("spend"),
             func.coalesce(func.sum(AdMetricDaily.impressions), 0).label("impressions"),
             func.coalesce(func.sum(AdMetricDaily.clicks), 0).label("clicks"),
+            func.coalesce(func.sum(AdMetricDaily.link_clicks), 0).label("link_clicks"),
+            func.coalesce(func.sum(AdMetricDaily.landing_page_views), 0).label(
+                "landing_page_views"
+            ),
+            func.coalesce(func.sum(AdMetricDaily.initiate_checkout), 0).label(
+                "initiate_checkout"
+            ),
         )
         .filter(
             AdMetricDaily.metric_date >= dt_start,
@@ -376,6 +383,10 @@ def list_meta_level_paginated(
     spend_col = func.coalesce(spend_subq.c.spend, 0)
     impressions_col = func.coalesce(spend_subq.c.impressions, 0)
     clicks_col = func.coalesce(spend_subq.c.clicks, 0)
+    link_clicks_col = func.coalesce(spend_subq.c.link_clicks, 0)
+    lpv_col = func.coalesce(spend_subq.c.landing_page_views, 0)
+    ic_col = func.coalesce(spend_subq.c.initiate_checkout, 0)
+    eff_clicks_col = case((link_clicks_col > 0, link_clicks_col), else_=clicks_col)
     sales_col = func.coalesce(sales_subq.c.sales_count, 0)
     revenue_col = func.coalesce(sales_subq.c.revenue, 0)
     profit_col = revenue_col - spend_col
@@ -395,6 +406,9 @@ def list_meta_level_paginated(
             spend_col.label("spend_cents"),
             impressions_col.label("impressions"),
             clicks_col.label("clicks"),
+            link_clicks_col.label("link_clicks"),
+            lpv_col.label("landing_page_views"),
+            ic_col.label("initiate_checkout"),
             sales_col.label("sales_count"),
             revenue_col.label("revenue_cents"),
         )
@@ -443,6 +457,11 @@ def list_meta_level_paginated(
         func.coalesce(func.sum(sales_col), 0).label("t_sales"),
         func.coalesce(func.sum(spend_col), 0).label("t_spend"),
         func.coalesce(func.sum(revenue_col), 0).label("t_revenue"),
+        func.coalesce(func.sum(impressions_col), 0).label("t_impressions"),
+        func.coalesce(func.sum(clicks_col), 0).label("t_clicks"),
+        func.coalesce(func.sum(link_clicks_col), 0).label("t_link_clicks"),
+        func.coalesce(func.sum(lpv_col), 0).label("t_lpv"),
+        func.coalesce(func.sum(ic_col), 0).label("t_ic"),
     ).one()
 
     totals_budget = int(sum_row.t_budget or 0)
@@ -450,6 +469,12 @@ def list_meta_level_paginated(
     totals_spend = int(sum_row.t_spend or 0)
     totals_revenue = int(sum_row.t_revenue or 0)
     totals_profit = totals_revenue - totals_spend
+    totals_impressions = int(sum_row.t_impressions or 0)
+    totals_clicks = int(sum_row.t_clicks or 0)
+    totals_link_clicks = int(sum_row.t_link_clicks or 0)
+    totals_eff_clicks = totals_link_clicks if totals_link_clicks > 0 else totals_clicks
+    totals_lpv = int(sum_row.t_lpv or 0)
+    totals_ic = int(sum_row.t_ic or 0)
 
     # Whitelist estrita de colunas de ordenação (sem SQL dinâmico inseguro)
     sort_expr_map = {
@@ -461,6 +486,13 @@ def list_meta_level_paginated(
         "revenue": revenue_col,
         "profit": profit_col,
         "roas": case((spend_col > 0, (revenue_col * 1.0) / spend_col), else_=-1.0),
+        "cpc": case((eff_clicks_col > 0, (spend_col * 1.0) / eff_clicks_col), else_=-1.0),
+        "ctr": case((impressions_col > 0, (eff_clicks_col * 100.0) / impressions_col), else_=-1.0),
+        "cpm": case((impressions_col > 0, (spend_col * 1000.0) / impressions_col), else_=-1.0),
+        "landing_page_views": lpv_col,
+        "initiate_checkout": ic_col,
+        "cost_per_view": case((lpv_col > 0, (spend_col * 1.0) / lpv_col), else_=-1.0),
+        "cost_per_ic": case((ic_col > 0, (spend_col * 1.0) / ic_col), else_=-1.0),
     }
     primary_expr = sort_expr_map.get(sort_by, spend_col)
     is_asc = sort_dir.lower() == "asc"
@@ -487,9 +519,21 @@ def list_meta_level_paginated(
         spend_c = int(row.spend_cents or 0)
         rev_c = int(row.revenue_cents or 0)
         sales_c = int(row.sales_count or 0)
+        impressions_v = int(row.impressions or 0)
+        clicks_v = int(row.clicks or 0)
+        link_clicks_v = int(row.link_clicks or 0)
+        eff_clicks_v = link_clicks_v if link_clicks_v > 0 else clicks_v
+        lpv_v = int(row.landing_page_views or 0)
+        ic_v = int(row.initiate_checkout or 0)
+
         profit_c = rev_c - spend_c
         cpa_c = int(round(spend_c / sales_c)) if sales_c > 0 else None
         roas = round(rev_c / spend_c, 2) if spend_c > 0 else None
+        cpc_c = int(round(spend_c / eff_clicks_v)) if eff_clicks_v > 0 else None
+        ctr_pct = round((eff_clicks_v / impressions_v) * 100, 2) if impressions_v > 0 else None
+        cpm_c = int(round((spend_c * 1000) / impressions_v)) if impressions_v > 0 else None
+        cost_per_view_c = int(round(spend_c / lpv_v)) if lpv_v > 0 else None
+        cost_per_ic_c = int(round(spend_c / ic_v)) if ic_v > 0 else None
         budget_c = getattr(ent, "daily_budget_cents", 0) or getattr(ent, "lifetime_budget_cents", 0) or 0
 
         items.append(
@@ -509,8 +553,16 @@ def list_meta_level_paginated(
                 "revenue_cents": rev_c,
                 "profit_cents": profit_c,
                 "roas": roas,
-                "impressions": int(row.impressions or 0),
-                "clicks": int(row.clicks or 0),
+                "impressions": impressions_v,
+                "clicks": clicks_v,
+                "link_clicks": link_clicks_v,
+                "cpc_cents": cpc_c,
+                "ctr_percent": ctr_pct,
+                "cpm_cents": cpm_c,
+                "landing_page_views": lpv_v,
+                "cost_per_view_cents": cost_per_view_c,
+                "initiate_checkout": ic_v,
+                "cost_per_ic_cents": cost_per_ic_c,
             }
         )
 
@@ -528,5 +580,29 @@ def list_meta_level_paginated(
             "revenue_cents": totals_revenue,
             "profit_cents": totals_profit,
             "roas": round(totals_revenue / totals_spend, 2) if totals_spend > 0 else None,
+            "impressions": totals_impressions,
+            "clicks": totals_clicks,
+            "link_clicks": totals_link_clicks,
+            "cpc_cents": (
+                int(round(totals_spend / totals_eff_clicks)) if totals_eff_clicks > 0 else None
+            ),
+            "ctr_percent": (
+                round((totals_eff_clicks / totals_impressions) * 100, 2)
+                if totals_impressions > 0
+                else None
+            ),
+            "cpm_cents": (
+                int(round((totals_spend * 1000) / totals_impressions))
+                if totals_impressions > 0
+                else None
+            ),
+            "landing_page_views": totals_lpv,
+            "cost_per_view_cents": (
+                int(round(totals_spend / totals_lpv)) if totals_lpv > 0 else None
+            ),
+            "initiate_checkout": totals_ic,
+            "cost_per_ic_cents": (
+                int(round(totals_spend / totals_ic)) if totals_ic > 0 else None
+            ),
         },
     }

@@ -1,12 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  ChevronRight,
-  FolderKanban,
-  Layers,
-  LayoutGrid,
-  Smartphone,
-  X,
-} from "lucide-react";
+import { FolderKanban, Layers, LayoutGrid, Smartphone } from "lucide-react";
 
 import { apiRequest } from "../lib/api";
 import {
@@ -17,12 +10,13 @@ import {
   PageKey,
 } from "../types/api";
 import { MetaBudgetModal } from "../components/MetaBudgetModal";
-import { DEFAULT_META_COLUMNS, MetaColumnKey } from "../components/MetaColumnsMenu";
 import { MetaDataTable, MetaSortKey } from "../components/MetaDataTable";
+import { MetaDrillBreadcrumb } from "../components/MetaDrillBreadcrumb";
 import { MetaFiltersBar } from "../components/MetaFiltersBar";
 import { MetaSyncProgressModal } from "../components/MetaSyncProgressModal";
 import { useToast } from "../components/ToastProvider";
 import { DEFAULT_AUTO_REFRESH_MS, useAutoRefresh } from "../hooks/useAutoRefresh";
+import { useMetaColumns } from "../hooks/useMetaColumns";
 
 interface MetaPageProps {
   onNavigate: (page: PageKey) => void;
@@ -48,17 +42,6 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 const META_LEVEL_KEY = "utmfy_meta_level";
-const META_COLUMNS_KEY = "lucroads_meta_columns_v1";
-
-function getSavedMetaColumns(): Record<MetaColumnKey, boolean> {
-  try {
-    const raw = localStorage.getItem(META_COLUMNS_KEY);
-    if (!raw) return { ...DEFAULT_META_COLUMNS };
-    return { ...DEFAULT_META_COLUMNS, ...JSON.parse(raw) };
-  } catch {
-    return { ...DEFAULT_META_COLUMNS };
-  }
-}
 
 function getSavedMetaLevel(): MetaLevel {
   const v = localStorage.getItem(META_LEVEL_KEY) as MetaLevel | null;
@@ -97,22 +80,13 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [budgetTarget, setBudgetTarget] = useState<MetaRow | null>(null);
   const [savingBudget, setSavingBudget] = useState(false);
-  const [visibleColumns, setVisibleColumns] =
-    useState<Record<MetaColumnKey, boolean>>(getSavedMetaColumns);
-
-  const handleToggleColumn = (key: MetaColumnKey) => {
-    setVisibleColumns((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      localStorage.setItem(META_COLUMNS_KEY, JSON.stringify(next));
-      return next;
-    });
-  };
-
-  const handleResetColumns = () => {
-    const next = { ...DEFAULT_META_COLUMNS };
-    setVisibleColumns(next);
-    localStorage.setItem(META_COLUMNS_KEY, JSON.stringify(next));
-  };
+  const {
+    visibleColumns,
+    columnOrder,
+    toggleColumn: handleToggleColumn,
+    reorderColumns: handleReorderColumns,
+    resetColumns: handleResetColumns,
+  } = useMetaColumns();
 
   const loadFilters = useCallback(() => {
     apiRequest<DashboardFiltersData>("/api/dashboard/filters")
@@ -315,8 +289,6 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
     { value: "", label: "Qualquer" },
     ...(filtersData?.products.map((p) => ({ value: String(p.id), label: p.name })) || []),
   ];
-  const hasDrill =
-    ((level === "adsets" || level === "ads") && drillCampaign) || (level === "ads" && drillAdSet);
 
   return (
     <div className="space-y-4">
@@ -406,51 +378,26 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
             setPage(1);
           }}
           visibleColumns={visibleColumns}
+          columnOrder={columnOrder}
           onToggleColumn={handleToggleColumn}
+          onReorderColumns={handleReorderColumns}
           onResetColumns={handleResetColumns}
         />
 
-        {hasDrill && (
-          <div className="px-5 py-2.5 bg-blue-50/60 border-b border-blue-100 flex flex-wrap items-center gap-2 text-xs text-blue-800">
-            <span className="font-medium text-blue-600">Filtro ativo:</span>
-            {drillCampaign && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-blue-200 font-medium">
-                Campanha: {drillCampaign.name}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrillCampaign(null);
-                    setDrillAdSet(null);
-                    setPage(1);
-                  }}
-                  className="text-blue-400 hover:text-blue-700"
-                  aria-label="Limpar filtro de campanha"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-            {level === "ads" && drillAdSet && (
-              <>
-                <ChevronRight className="w-3.5 h-3.5 text-blue-400" />
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-blue-200 font-medium">
-                  Conjunto: {drillAdSet.name}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDrillAdSet(null);
-                      setPage(1);
-                    }}
-                    className="text-blue-400 hover:text-blue-700"
-                    aria-label="Limpar filtro de conjunto"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              </>
-            )}
-          </div>
-        )}
+        <MetaDrillBreadcrumb
+          level={level}
+          drillCampaign={drillCampaign}
+          drillAdSet={drillAdSet}
+          onClearCampaign={() => {
+            setDrillCampaign(null);
+            setDrillAdSet(null);
+            setPage(1);
+          }}
+          onClearAdSet={() => {
+            setDrillAdSet(null);
+            setPage(1);
+          }}
+        />
 
         <MetaDataTable
           level={level}
@@ -463,6 +410,8 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
           sortDir={sortDir}
           togglingId={togglingId}
           visibleColumns={visibleColumns}
+          columnOrder={columnOrder}
+          onReorderColumns={handleReorderColumns}
           onSort={handleSort}
           onDrillDown={handleDrillDown}
           onToggleStatus={handleToggleStatus}

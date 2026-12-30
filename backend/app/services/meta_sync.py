@@ -40,6 +40,28 @@ def _budget_to_cents(value: Any) -> int:
         return 0
 
 
+def _extract_action_count(actions: Any, priority_types: Tuple[str, ...]) -> int:
+    """Extrai contagem de uma ação da lista `actions` da Meta sem duplicar variantes omni_*."""
+    if not isinstance(actions, list):
+        return 0
+    by_type: Dict[str, int] = {}
+    for entry in actions:
+        if not isinstance(entry, dict):
+            continue
+        action_type = str(entry.get("action_type") or "").strip()
+        if not action_type:
+            continue
+        try:
+            val = int(Decimal(str(entry.get("value") or 0)))
+        except (InvalidOperation, ValueError):
+            val = 0
+        by_type[action_type] = val
+    for target in priority_types:
+        if target in by_type:
+            return by_type[target]
+    return 0
+
+
 def infer_campaign_category(objective: Optional[str], name: str = "") -> str:
     """Classifica automaticamente a campanha como sales, leads ou content pelo objetivo/nome."""
     obj = (objective or "").upper()
@@ -349,7 +371,10 @@ class MetaAdsSyncService:
                         f"{base_url}/{ext_acc_id}/insights",
                         {
                             "level": "ad",
-                            "fields": "ad_id,adset_id,campaign_id,spend,impressions,reach,clicks,inline_link_clicks,date_start",
+                            "fields": (
+                                "ad_id,adset_id,campaign_id,spend,impressions,reach,"
+                                "clicks,inline_link_clicks,actions,date_start"
+                            ),
                             "time_increment": 1,
                             "time_range": f'{{"since":"{start_dt.isoformat()}","until":"{end_dt.isoformat()}"}}',
                             "limit": 200,
@@ -389,6 +414,19 @@ class MetaAdsSyncService:
                         metric.reach = int(row.get("reach") or 0)
                         metric.clicks = int(row.get("clicks") or 0)
                         metric.link_clicks = int(row.get("inline_link_clicks") or 0)
+                        actions_list = row.get("actions")
+                        metric.landing_page_views = _extract_action_count(
+                            actions_list,
+                            ("landing_page_view", "omni_landing_page_view"),
+                        )
+                        metric.initiate_checkout = _extract_action_count(
+                            actions_list,
+                            (
+                                "initiate_checkout",
+                                "omni_initiated_checkout",
+                                "offsite_conversion.fb_pixel_initiate_checkout",
+                            ),
+                        )
                         summary["synced_metrics"] += 1
 
                     db.commit()

@@ -35,6 +35,10 @@ REQUIRED_COLUMNS: Dict[str, List[Tuple[str, str, str]]] = {
         ("category", "VARCHAR(24) NOT NULL DEFAULT 'sales'", "VARCHAR(24) NOT NULL DEFAULT 'sales'"),
         ("is_hidden", "BOOLEAN NOT NULL DEFAULT FALSE", "BOOLEAN NOT NULL DEFAULT 0"),
     ],
+    "ad_metrics_daily": [
+        ("landing_page_views", "BIGINT NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0"),
+        ("initiate_checkout", "BIGINT NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0"),
+    ],
 }
 
 

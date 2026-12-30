@@ -1,25 +1,17 @@
-import React from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Eye, EyeOff, Loader2, Pencil } from "lucide-react";
+import React, { useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Eye, EyeOff, GripVertical, Loader2 } from "lucide-react";
 
-import { formatBRL, formatDateTimeBR } from "../lib/api";
 import { MetaLevel, MetaLevelResponse, MetaRow } from "../types/api";
-import { MetaColumnKey } from "./MetaColumnsMenu";
+import { useDragScroll } from "../hooks/useDragScroll";
+import { MetaColumnKey, normalizeColumnOrder } from "./MetaColumnsMenu";
+import {
+  CATEGORY_BADGE,
+  formatMetaStatusLabel,
+  META_METRIC_COLUMNS,
+  MetaSortKey,
+} from "./metaTableColumns";
 
-const CATEGORY_BADGE: Record<string, { label: string; cls: string }> = {
-  sales: { label: "Vendas", cls: "bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100" },
-  leads: { label: "Leads", cls: "bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100" },
-  content: { label: "Conteúdo", cls: "bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100" },
-};
-
-export type MetaSortKey =
-  | "status"
-  | "name"
-  | "budget"
-  | "sales"
-  | "spend"
-  | "revenue"
-  | "profit"
-  | "roas";
+export type { MetaSortKey } from "./metaTableColumns";
 
 interface MetaDataTableProps {
   level: MetaLevel;
@@ -32,6 +24,8 @@ interface MetaDataTableProps {
   sortDir: "asc" | "desc";
   togglingId: number | null;
   visibleColumns: Record<MetaColumnKey, boolean>;
+  columnOrder?: MetaColumnKey[];
+  onReorderColumns?: (sourceKey: MetaColumnKey, targetKey: MetaColumnKey) => void;
   onSort: (col: MetaSortKey) => void;
   onDrillDown: (row: { id: number; name: string }) => void;
   onToggleStatus: (row: MetaRow) => void;
@@ -39,12 +33,6 @@ interface MetaDataTableProps {
   onCycleCategory?: (row: MetaRow) => void;
   onToggleHidden?: (row: MetaRow) => void;
   onPageChange: (nextPage: number) => void;
-}
-
-function formatStatusLabel(status: string): string {
-  if (status === "ACTIVE") return "Ativa";
-  if (status === "PAUSED") return "Pausada";
-  return status;
 }
 
 export const MetaDataTable: React.FC<MetaDataTableProps> = ({
@@ -58,6 +46,8 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
   sortDir,
   togglingId,
   visibleColumns,
+  columnOrder,
+  onReorderColumns,
   onSort,
   onDrillDown,
   onToggleStatus,
@@ -66,6 +56,11 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
   onToggleHidden,
   onPageChange,
 }) => {
+  const [draggedCol, setDraggedCol] = useState<MetaColumnKey | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<MetaColumnKey | null>(null);
+  const { containerRef: scrollRef, isGrabbing, onMouseDown: handleScrollMouseDown } =
+    useDragScroll<HTMLDivElement>();
+
   const renderSortIcon = (col: MetaSortKey) => {
     if (sortBy !== col) {
       return <ArrowUpDown className="w-3 h-3 text-slate-300 group-hover:text-slate-500" />;
@@ -77,12 +72,21 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
     );
   };
 
-  const colCount =
-    2 + Object.values(visibleColumns).filter(Boolean).length;
+  const colByKey = new Map(META_METRIC_COLUMNS.map((c) => [c.key, c]));
+  const orderedKeys = normalizeColumnOrder(columnOrder);
+  const activeCols = orderedKeys
+    .filter((k) => visibleColumns[k])
+    .map((k) => colByKey.get(k)!)
+    .filter(Boolean);
+  const colCount = 2 + activeCols.length;
 
   return (
     <>
-      <div className="overflow-x-auto">
+      <div
+        ref={scrollRef}
+        onMouseDown={handleScrollMouseDown}
+        className={`overflow-x-auto ${isGrabbing ? "cursor-grabbing select-none" : "cursor-grab"}`}
+      >
         <table className="w-full text-sm text-left">
           <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
             <tr>
@@ -106,90 +110,65 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
                   {renderSortIcon("name")}
                 </button>
               </th>
-              {visibleColumns.budget && (
-                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => onSort("budget")}
-                    className="group inline-flex items-center gap-1 hover:text-slate-800 justify-end"
+              {activeCols.map((col) => {
+                const isRight = col.align !== "left";
+                const isOver = dragOverCol === col.key && draggedCol !== col.key;
+                const isDragging = draggedCol === col.key;
+                return (
+                  <th
+                    key={col.key}
+                    draggable={Boolean(onReorderColumns)}
+                    title={onReorderColumns ? "Arraste para reordenar esta coluna" : undefined}
+                    onDragStart={(e) => {
+                      if (!onReorderColumns) return;
+                      setDraggedCol(col.key);
+                      e.dataTransfer.effectAllowed = "move";
+                      e.dataTransfer.setData("text/plain", col.key);
+                    }}
+                    onDragOver={(e) => {
+                      if (!onReorderColumns) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (dragOverCol !== col.key) setDragOverCol(col.key);
+                    }}
+                    onDrop={(e) => {
+                      if (!onReorderColumns) return;
+                      e.preventDefault();
+                      const src = (draggedCol || e.dataTransfer.getData("text/plain")) as MetaColumnKey;
+                      if (src && src !== col.key) onReorderColumns(src, col.key);
+                      setDraggedCol(null);
+                      setDragOverCol(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedCol(null);
+                      setDragOverCol(null);
+                    }}
+                    className={`px-3 py-3 font-semibold whitespace-nowrap select-none transition-colors ${
+                      isRight ? "text-right" : ""
+                    } ${onReorderColumns ? "cursor-grab active:cursor-grabbing" : ""} ${
+                      isOver ? "bg-blue-50 ring-1 ring-inset ring-blue-300" : ""
+                    } ${isDragging ? "opacity-50" : ""}`}
                   >
-                    <span>Orçamento</span>
-                    {renderSortIcon("budget")}
-                  </button>
-                </th>
-              )}
-              {visibleColumns.last_sync && (
-                <th className="px-3 py-3 font-semibold whitespace-nowrap">Últ. Atualização</th>
-              )}
-              {visibleColumns.sales && (
-                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => onSort("sales")}
-                    className="group inline-flex items-center gap-1 hover:text-slate-800"
-                  >
-                    <span>Vendas</span>
-                    {renderSortIcon("sales")}
-                  </button>
-                </th>
-              )}
-              {visibleColumns.cpa && (
-                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">CPA</th>
-              )}
-              {visibleColumns.spend && (
-                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => onSort("spend")}
-                    className="group inline-flex items-center gap-1 hover:text-slate-800"
-                  >
-                    <span>Gastos</span>
-                    {renderSortIcon("spend")}
-                  </button>
-                </th>
-              )}
-              {visibleColumns.revenue && (
-                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => onSort("revenue")}
-                    className="group inline-flex items-center gap-1 hover:text-slate-800"
-                  >
-                    <span>Faturamento</span>
-                    {renderSortIcon("revenue")}
-                  </button>
-                </th>
-              )}
-              {visibleColumns.profit && (
-                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => onSort("profit")}
-                    className="group inline-flex items-center gap-1 hover:text-slate-800"
-                  >
-                    <span>Lucro</span>
-                    {renderSortIcon("profit")}
-                  </button>
-                </th>
-              )}
-              {visibleColumns.roas && (
-                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => onSort("roas")}
-                    className="group inline-flex items-center gap-1 hover:text-slate-800"
-                  >
-                    <span>ROAS</span>
-                    {renderSortIcon("roas")}
-                  </button>
-                </th>
-              )}
-              {visibleColumns.impressions && (
-                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">Impressões</th>
-              )}
-              {visibleColumns.clicks && (
-                <th className="px-3 py-3 font-semibold text-right whitespace-nowrap">Cliques</th>
-              )}
+                    <div className={`inline-flex items-center gap-1 ${isRight ? "justify-end" : ""}`}>
+                      {onReorderColumns && (
+                        <GripVertical className="w-3 h-3 text-slate-300 shrink-0" />
+                      )}
+                      {col.sortKey ? (
+                        <button
+                          type="button"
+                          onClick={() => onSort(col.sortKey!)}
+                          className={`group inline-flex items-center gap-1 hover:text-slate-800 ${isRight ? "justify-end" : ""}`}
+                        >
+                          <span>{col.label}</span>
+                          {renderSortIcon(col.sortKey)}
+                        </button>
+                      ) : (
+                        <span>{col.label}</span>
+                      )}
+                    </div>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
 
@@ -199,54 +178,14 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
               <td className="px-3 py-2.5 whitespace-nowrap">
                 {tableData?.total ?? 0} {tabPlural}
               </td>
-              {visibleColumns.budget && (
-                <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                  {formatBRL(tableData?.summary.budget_cents ?? 0)}
+              {activeCols.map((col) => (
+                <td
+                  key={col.key}
+                  className={`px-3 py-2.5 whitespace-nowrap ${col.align !== "left" ? "text-right" : ""}`}
+                >
+                  {col.renderSummary(tableData?.summary)}
                 </td>
-              )}
-              {visibleColumns.last_sync && (
-                <td className="px-3 py-2.5 text-slate-400 whitespace-nowrap">N/A</td>
-              )}
-              {visibleColumns.sales && (
-                <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                  {tableData?.summary.sales_count ?? 0}
-                </td>
-              )}
-              {visibleColumns.cpa && (
-                <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                  {tableData?.summary.cpa_cents != null
-                    ? formatBRL(tableData.summary.cpa_cents)
-                    : "N/A"}
-                </td>
-              )}
-              {visibleColumns.spend && (
-                <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                  {formatBRL(tableData?.summary.spend_cents ?? 0)}
-                </td>
-              )}
-              {visibleColumns.revenue && (
-                <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                  {formatBRL(tableData?.summary.revenue_cents ?? 0)}
-                </td>
-              )}
-              {visibleColumns.profit && (
-                <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                  {formatBRL(tableData?.summary.profit_cents ?? 0)}
-                </td>
-              )}
-              {visibleColumns.roas && (
-                <td className="px-3 py-2.5 text-right whitespace-nowrap">
-                  {tableData?.summary.roas != null
-                    ? `${tableData.summary.roas.toFixed(2)}x`
-                    : "N/A"}
-                </td>
-              )}
-              {visibleColumns.impressions && (
-                <td className="px-3 py-2.5 text-right text-slate-400 whitespace-nowrap">—</td>
-              )}
-              {visibleColumns.clicks && (
-                <td className="px-3 py-2.5 text-right text-slate-400 whitespace-nowrap">—</td>
-              )}
+              ))}
             </tr>
 
             {loading ? (
@@ -270,7 +209,7 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
                 const isToggling = togglingId === row.id;
                 const catKey = row.category || "sales";
                 const catBadge = CATEGORY_BADGE[catKey] || CATEGORY_BADGE.sales;
-                const isNonSalesCampaign = level === "campaigns" && catKey !== "sales";
+                const isNonSales = level === "campaigns" && catKey !== "sales";
 
                 return (
                   <tr
@@ -299,26 +238,21 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
                               }`}
                             />
                           </span>
-                          <span
-                            className={`text-xs font-medium ${
-                              isActive ? "text-emerald-700" : "text-slate-500"
-                            }`}
-                          >
-                            {isToggling ? "..." : formatStatusLabel(row.status)}
+                          <span className={`text-xs font-medium ${isActive ? "text-emerald-700" : "text-slate-500"}`}>
+                            {isToggling ? "..." : formatMetaStatusLabel(row.status)}
                           </span>
                         </button>
                       ) : (
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${
-                            isActive
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-slate-100 text-slate-600"
+                            isActive ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
                           }`}
                         >
-                          {formatStatusLabel(row.status)}
+                          {formatMetaStatusLabel(row.status)}
                         </span>
                       )}
                     </td>
+
                     <td className="px-3 py-2.5 font-medium text-slate-800 max-w-[260px]">
                       <div className="flex items-center gap-2 min-w-0">
                         {level !== "ads" ? (
@@ -352,101 +286,29 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
                                 ? "Reexibir campanha no painel"
                                 : "Ocultar campanha do painel (não pausa na Meta)"
                             }
-                            aria-label={
-                              row.is_hidden ? `Reexibir ${row.name}` : `Ocultar ${row.name}`
-                            }
+                            aria-label={row.is_hidden ? `Reexibir ${row.name}` : `Ocultar ${row.name}`}
                             className={`shrink-0 p-1 rounded transition-colors ${
                               row.is_hidden
                                 ? "text-amber-600 hover:bg-amber-50"
                                 : "text-slate-300 hover:text-slate-600 hover:bg-slate-100"
                             }`}
                           >
-                            {row.is_hidden ? (
-                              <Eye className="w-3.5 h-3.5" />
-                            ) : (
-                              <EyeOff className="w-3.5 h-3.5" />
-                            )}
+                            {row.is_hidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                           </button>
                         )}
                       </div>
                     </td>
-                    {visibleColumns.budget && (
-                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <span>{formatBRL(row.budget_cents)}</span>
-                          {canEditBudget && (
-                            <button
-                              type="button"
-                              onClick={() => onEditBudget(row)}
-                              title="Editar orçamento diário na Meta Ads"
-                              aria-label={`Editar orçamento de ${row.name}`}
-                              className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
-                    {visibleColumns.last_sync && (
-                      <td className="px-3 py-2.5 text-xs text-slate-500 whitespace-nowrap">
-                        {formatDateTimeBR(row.last_sync_at)}
-                      </td>
-                    )}
-                    {visibleColumns.sales && (
-                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
-                        {row.sales_count}
-                      </td>
-                    )}
-                    {visibleColumns.cpa && (
-                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
-                        {row.cpa_cents != null ? formatBRL(row.cpa_cents) : "N/A"}
-                      </td>
-                    )}
-                    {visibleColumns.spend && (
-                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
-                        {formatBRL(row.spend_cents)}
-                      </td>
-                    )}
-                    {visibleColumns.revenue && (
-                      <td className="px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
-                        {formatBRL(row.revenue_cents)}
-                      </td>
-                    )}
-                    {visibleColumns.profit && (
+
+                    {activeCols.map((col) => (
                       <td
-                        className={`px-3 py-2.5 text-right font-medium whitespace-nowrap ${
-                          isNonSalesCampaign && row.sales_count === 0
-                            ? "text-slate-500"
-                            : row.profit_cents > 0
-                              ? "text-emerald-600"
-                              : row.profit_cents < 0
-                                ? "text-red-600"
-                                : "text-slate-700"
-                        }`}
+                        key={col.key}
+                        className={`px-3 py-2.5 whitespace-nowrap ${
+                          col.align !== "left" ? "text-right" : ""
+                        } ${col.rowClassName ? col.rowClassName(row, isNonSales) : "text-slate-700"}`}
                       >
-                        {formatBRL(row.profit_cents)}
+                        {col.renderRow(row, { canEditBudget, isNonSales, onEditBudget })}
                       </td>
-                    )}
-                    {visibleColumns.roas && (
-                      <td className="px-3 py-2.5 text-right font-medium text-slate-800 whitespace-nowrap">
-                        {isNonSalesCampaign && row.sales_count === 0
-                          ? "—"
-                          : row.roas != null
-                            ? `${row.roas.toFixed(2)}x`
-                            : "N/A"}
-                      </td>
-                    )}
-                    {visibleColumns.impressions && (
-                      <td className="px-3 py-2.5 text-right text-slate-600 whitespace-nowrap">
-                        {row.impressions.toLocaleString("pt-BR")}
-                      </td>
-                    )}
-                    {visibleColumns.clicks && (
-                      <td className="px-3 py-2.5 text-right text-slate-600 whitespace-nowrap">
-                        {row.clicks.toLocaleString("pt-BR")}
-                      </td>
-                    )}
+                    ))}
                   </tr>
                 );
               })

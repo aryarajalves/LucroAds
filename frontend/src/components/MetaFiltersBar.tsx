@@ -57,7 +57,9 @@ interface MetaFiltersBarProps {
   onAdAccountChange: (v: string) => void;
   onProductChange: (v: string) => void;
   visibleColumns: Record<MetaColumnKey, boolean>;
+  columnOrder: MetaColumnKey[];
   onToggleColumn: (key: MetaColumnKey) => void;
+  onReorderColumns: (sourceKey: MetaColumnKey, targetKey: MetaColumnKey) => void;
   onResetColumns: () => void;
 }
 
@@ -85,7 +87,9 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
   onAdAccountChange,
   onProductChange,
   visibleColumns,
+  columnOrder,
   onToggleColumn,
+  onReorderColumns,
   onResetColumns,
 }) => {
   return (
@@ -145,7 +149,9 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
           </span>
           <MetaColumnsMenu
             visibleColumns={visibleColumns}
+            columnOrder={columnOrder}
             onToggleColumn={onToggleColumn}
+            onReorderColumns={onReorderColumns}
             onResetDefaults={onResetColumns}
           />
           <div className="w-36">

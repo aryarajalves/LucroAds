@@ -9,3 +9,11 @@
 | 2026-12-28 | Nova tabela `system_health_audits` | `backend/scripts/2026_12_28_add_audit_table.py` | Auto-migração idempotente no `lifespan` (`backend/app/db/migrations.py`) para histórico de auditorias de integridade, profiler SQL e auditoria de UI. |
 | 2026-12-28 | `ad_campaigns`: adicionadas colunas `category VARCHAR(24) NOT NULL DEFAULT 'sales'` e `is_hidden BOOLEAN NOT NULL DEFAULT FALSE` + índices | `backend/scripts/2026_12_28_add_campaign_category_hidden.py` | Auto-migração idempotente em `REQUIRED_COLUMNS["ad_campaigns"]` (`backend/app/db/migrations.py`) para PostgreSQL e SQLite. |
 | 2026-12-29 | Nova tabela `password_reset_tokens` (tokens SHA-256 de uso único e expiração de 24h) | `backend/scripts/2026_12_29_add_password_reset_tokens.py` | Auto-migração idempotente no `lifespan` (`Base.metadata.create_all` em `backend/app/db/migrations.py`) para PostgreSQL e SQLite. |
+
+## 2026-12-30 — Métricas de Funil Meta Ads (`ad_metrics_daily`)
+- **Tabela afetada:** `ad_metrics_daily`
+- **Colunas adicionadas:**
+  - `landing_page_views` (`BIGINT NOT NULL DEFAULT 0` / SQLite `INTEGER NOT NULL DEFAULT 0`) — visualizações da página de destino (Meta Insights `actions`)
+  - `initiate_checkout` (`BIGINT NOT NULL DEFAULT 0` / SQLite `INTEGER NOT NULL DEFAULT 0`) — finalizações de compra iniciadas (Meta Insights `actions`)
+- **Auto-migração no startup:** incluída em `REQUIRED_COLUMNS["ad_metrics_daily"]` de `backend/app/db/migrations.py` (executada no `lifespan` do `backend/app/main.py`).
+- **Script rastreável:** `backend/scripts/2026_12_30_add_ad_metrics_funnel_columns.py`

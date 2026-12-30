@@ -90,6 +90,14 @@ export interface MetaRow {
   roas: number | null;
   impressions: number;
   clicks: number;
+  link_clicks?: number;
+  cpc_cents?: number | null;
+  ctr_percent?: number | null;
+  cpm_cents?: number | null;
+  landing_page_views?: number;
+  cost_per_view_cents?: number | null;
+  initiate_checkout?: number;
+  cost_per_ic_cents?: number | null;
 }
 
 export interface MetaLevelResponse extends PaginatedResponse<MetaRow> {
@@ -101,6 +109,16 @@ export interface MetaLevelResponse extends PaginatedResponse<MetaRow> {
     revenue_cents: number;
     profit_cents: number;
     roas: number | null;
+    impressions?: number;
+    clicks?: number;
+    link_clicks?: number;
+    cpc_cents?: number | null;
+    ctr_percent?: number | null;
+    cpm_cents?: number | null;
+    landing_page_views?: number;
+    cost_per_view_cents?: number | null;
+    initiate_checkout?: number;
+    cost_per_ic_cents?: number | null;
   };
 }
 
