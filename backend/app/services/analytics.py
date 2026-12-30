@@ -19,6 +19,23 @@ from app.models import (
 )
 
 
+def _effective_order_net_expr(coproducer_shares_traffic: bool):
+    """Retorna expressão SQL de faturamento líquido conforme regra de coprodução."""
+    if coproducer_shares_traffic:
+        return case(
+            (Order.marketplace_fee_cents > 0, Order.gross_amount_cents - Order.marketplace_fee_cents),
+            else_=Order.gross_amount_cents,
+        )
+    return Order.net_amount_cents
+
+
+def _effective_order_fee_expr(coproducer_shares_traffic: bool):
+    """Retorna expressão SQL de taxa da plataforma conforme regra de coprodução."""
+    if coproducer_shares_traffic:
+        return Order.marketplace_fee_cents
+    return Order.platform_fee_cents
+
+
 def get_dashboard_summary(
     db: Session,
     preset: str = "today",
@@ -32,6 +49,10 @@ def get_dashboard_summary(
 ) -> Dict[str, Any]:
     """Agrega KPIs do painel Resumo diretamente no banco (COUNT/SUM/GROUP BY)."""
     dt_start, dt_end = resolve_date_range(preset, start_date, end_date)
+    settings_fin = db.query(FinanceSetting).first()
+    coprod_shares = bool(settings_fin.coproducer_shares_traffic) if settings_fin else False
+    eff_net = _effective_order_net_expr(coprod_shares)
+    eff_fee = _effective_order_fee_expr(coprod_shares)
 
     # 1. Pedidos no período
     order_q = db.query(Order).filter(Order.order_date >= dt_start, Order.order_date <= dt_end)
@@ -46,13 +67,13 @@ def get_dashboard_summary(
 
     agg_orders = order_q.with_entities(
         func.coalesce(
-            func.sum(case((Order.status == "approved", Order.net_amount_cents), else_=0)), 0
+            func.sum(case((Order.status == "approved", eff_net), else_=0)), 0
         ).label("net_rev"),
         func.coalesce(
             func.sum(case((Order.status == "approved", Order.gross_amount_cents), else_=0)), 0
         ).label("gross_rev"),
         func.coalesce(
-            func.sum(case((Order.status == "approved", Order.platform_fee_cents), else_=0)), 0
+            func.sum(case((Order.status == "approved", eff_fee), else_=0)), 0
         ).label("platform_fees"),
         func.coalesce(
             func.sum(case((Order.status == "pending", Order.gross_amount_cents), else_=0)), 0
@@ -83,7 +104,7 @@ def get_dashboard_summary(
                 case(
                     (
                         (Order.status == "approved") & (Order.is_order_bump.is_(False)),
-                        Order.net_amount_cents,
+                        eff_net,
                     ),
                     else_=0,
                 )
@@ -104,7 +125,7 @@ def get_dashboard_summary(
                 case(
                     (
                         (Order.status == "approved") & (Order.is_order_bump.is_(True)),
-                        Order.net_amount_cents,
+                        eff_net,
                     ),
                     else_=0,
                 )
@@ -166,7 +187,6 @@ def get_dashboard_summary(
         excluded_spend_cents = max(0, total_spend_all_cents - sales_spend_cents)
 
     # 3. Custos de produto (join Order aprovado x Product)
-    settings_fin = db.query(FinanceSetting).first()
     sales_tax_pct = settings_fin.sales_tax_percent if settings_fin else 0.0
     default_fee_pct = settings_fin.default_gateway_fee_percent if settings_fin else 0.0
     default_prod_cost = settings_fin.default_product_cost_cents if settings_fin else 0
@@ -241,10 +261,10 @@ def get_dashboard_summary(
             Order.product_id,
             Order.product_name,
             func.count(Order.id).label("orders_count"),
-            func.coalesce(func.sum(Order.net_amount_cents), 0).label("net_rev"),
+            func.coalesce(func.sum(eff_net), 0).label("net_rev"),
         )
         .group_by(Order.product_id, Order.product_name)
-        .order_by(func.sum(Order.net_amount_cents).desc(), Order.product_name.asc())
+        .order_by(func.sum(eff_net).desc(), Order.product_name.asc())
         .limit(20)
         .all()
     )
@@ -264,11 +284,11 @@ def get_dashboard_summary(
             Order.product_id,
             Order.product_name,
             func.count(Order.id).label("orders_count"),
-            func.coalesce(func.sum(Order.net_amount_cents), 0).label("net_rev"),
+            func.coalesce(func.sum(eff_net), 0).label("net_rev"),
             func.coalesce(func.sum(Order.gross_amount_cents), 0).label("gross_rev"),
         )
         .group_by(Order.product_id, Order.product_name)
-        .order_by(func.sum(Order.net_amount_cents).desc(), Order.product_name.asc())
+        .order_by(func.sum(eff_net).desc(), Order.product_name.asc())
         .limit(20)
         .all()
     )
@@ -311,7 +331,7 @@ def get_dashboard_summary(
         for r in order_q.filter(Order.status == "approved")
         .with_entities(
             Order.order_date.label("d"),
-            func.coalesce(func.sum(Order.net_amount_cents), 0).label("rev"),
+            func.coalesce(func.sum(eff_net), 0).label("rev"),
         )
         .group_by(Order.order_date)
         .all()
@@ -401,6 +421,7 @@ def list_meta_level_paginated(
     status_filter: Optional[str] = None,
     category: Optional[str] = None,
     include_hidden: bool = False,
+    only_with_sales: bool = False,
     ad_account_id: Optional[int] = None,
     campaign_id: Optional[int] = None,
     ad_set_id: Optional[int] = None,
@@ -446,6 +467,12 @@ def list_meta_level_paginated(
         .subquery()
     )
 
+    settings_fin_meta = db.query(FinanceSetting).first()
+    coprod_shares_meta = (
+        bool(settings_fin_meta.coproducer_shares_traffic) if settings_fin_meta else False
+    )
+    eff_net_meta = _effective_order_net_expr(coprod_shares_meta)
+
     order_subq_base = db.query(
         order_fk.label("eid"),
         func.coalesce(
@@ -455,9 +482,9 @@ def list_meta_level_paginated(
             func.sum(case((Order.is_order_bump.is_(True), 1), else_=0)), 0
         ).label("order_bump_count"),
         func.coalesce(
-            func.sum(case((Order.is_order_bump.is_(True), Order.net_amount_cents), else_=0)), 0
+            func.sum(case((Order.is_order_bump.is_(True), eff_net_meta), else_=0)), 0
         ).label("order_bump_revenue"),
-        func.coalesce(func.sum(Order.net_amount_cents), 0).label("revenue"),
+        func.coalesce(func.sum(eff_net_meta), 0).label("revenue"),
     ).filter(
         Order.order_date >= dt_start,
         Order.order_date <= dt_end,
@@ -539,6 +566,8 @@ def list_meta_level_paginated(
         base_q = base_q.filter(entity_model.campaign_id == campaign_id)
     if ad_set_id and level == "ads":
         base_q = base_q.filter(entity_model.ad_set_id == ad_set_id)
+    if only_with_sales:
+        base_q = base_q.filter((sales_col > 0) | (ob_count_col > 0))
 
     total = base_q.count()
     total_pages = max(1, math.ceil(total / limit)) if total > 0 else 1

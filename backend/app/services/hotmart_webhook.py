@@ -309,14 +309,18 @@ def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
     full_price_obj = purchase.get("full_price") or price_obj
     gross_cents = _money_to_cents(full_price_obj.get("value") or price_obj.get("value"))
 
-    # Comissão do produtor (valor líquido recebido) quando disponível
+    # Comissão do produtor e taxa exata da Hotmart (MARKETPLACE) quando disponíveis
     commissions = data.get("commissions") or []
     producer_net_cents = 0
+    marketplace_fee_cents = 0
     for comm in commissions:
-        if str(comm.get("source", "")).upper() in ("PRODUCER", "COPRODUCER"):
+        src_upper = str(comm.get("source", "")).upper()
+        if src_upper in ("PRODUCER", "COPRODUCER"):
             producer_net_cents += _money_to_cents(comm.get("value"))
+        elif src_upper == "MARKETPLACE":
+            marketplace_fee_cents += _money_to_cents(comm.get("value"))
 
-    net_cents = producer_net_cents if producer_net_cents > 0 else gross_cents
+    net_cents = producer_net_cents if producer_net_cents > 0 else max(gross_cents - marketplace_fee_cents, 0)
     fee_cents = max(gross_cents - net_cents, 0)
     currency = str(price_obj.get("currency_value") or "BRL")[:10]
 
@@ -375,6 +379,7 @@ def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
             gross_amount_cents=gross_cents,
             net_amount_cents=net_cents,
             platform_fee_cents=fee_cents,
+            marketplace_fee_cents=marketplace_fee_cents,
             currency=currency,
             is_order_bump=is_order_bump,
             parent_transaction_id=parent_tx_id,
@@ -425,6 +430,8 @@ def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
             order.is_order_bump = True
         if parent_tx_id and not order.parent_transaction_id:
             order.parent_transaction_id = parent_tx_id
+        if marketplace_fee_cents > 0 and order.marketplace_fee_cents != marketplace_fee_cents:
+            order.marketplace_fee_cents = marketplace_fee_cents
 
     # Atualiza status da integração Hotmart
     cfg = db.query(IntegrationConfig).filter(IntegrationConfig.platform == "hotmart").first()

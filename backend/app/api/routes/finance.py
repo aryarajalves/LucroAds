@@ -54,6 +54,7 @@ def update_finance_settings(
     cfg.sales_tax_percent = payload.sales_tax_percent
     cfg.default_gateway_fee_percent = payload.default_gateway_fee_percent
     cfg.default_product_cost_cents = payload.default_product_cost_cents
+    cfg.coproducer_shares_traffic = payload.coproducer_shares_traffic
     db.commit()
     db.refresh(cfg)
     return FinanceSettingOut.model_validate(cfg)

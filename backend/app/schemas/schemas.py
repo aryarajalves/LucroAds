@@ -93,6 +93,7 @@ class FinanceSettingOut(BaseModel):
     sales_tax_percent: float
     default_gateway_fee_percent: float
     default_product_cost_cents: int
+    coproducer_shares_traffic: bool = False
     updated_at: Optional[datetime] = None
 
 
@@ -100,6 +101,7 @@ class FinanceSettingUpdate(BaseModel):
     sales_tax_percent: float = Field(..., ge=0.0, le=100.0)
     default_gateway_fee_percent: float = Field(..., ge=0.0, le=100.0)
     default_product_cost_cents: int = Field(..., ge=0, le=100_000_000)
+    coproducer_shares_traffic: bool = False
 
 
 class ProductOut(BaseModel):

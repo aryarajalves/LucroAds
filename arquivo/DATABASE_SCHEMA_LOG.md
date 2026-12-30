@@ -26,3 +26,11 @@
 - **Índices:** `ix_orders_is_order_bump`, `ix_orders_parent_transaction_id`
 - **Auto-migração no startup:** incluída em `REQUIRED_COLUMNS["orders"]` de `backend/app/db/migrations.py` (executada no `lifespan` do `backend/app/main.py`), com backfill único para transações Hotmart já existentes terminadas em `C2`/`C3`/`C4`.
 - **Script rastreável:** `backend/scripts/2026_12_30_add_order_bump_columns.py`
+
+## 2026-12-30 — Coprodutor no Tráfego & Taxa Marketplace (`orders`, `finance_settings`)
+- **Tabelas afetadas:** `orders`, `finance_settings`
+- **Colunas adicionadas:**
+  - `orders.marketplace_fee_cents` (`BIGINT NOT NULL DEFAULT 0` / SQLite `INTEGER NOT NULL DEFAULT 0`) — taxa exata cobrada pela Hotmart (`commissions[MARKETPLACE]`)
+  - `finance_settings.coproducer_shares_traffic` (`BOOLEAN NOT NULL DEFAULT FALSE` / SQLite `0`) — define se o coprodutor participa dos custos de tráfego (usando `gross_amount_cents - marketplace_fee_cents` no faturamento líquido)
+- **Auto-migração no startup:** incluídas em `REQUIRED_COLUMNS` de `backend/app/db/migrations.py` (executada no `lifespan` do `backend/app/main.py`).
+- **Script rastreável:** `backend/scripts/2026_12_30_add_coproducer_and_marketplace_fee.py`

@@ -171,6 +171,7 @@ export interface FinanceSettings {
   sales_tax_percent: number;
   default_gateway_fee_percent: number;
   default_product_cost_cents: number;
+  coproducer_shares_traffic?: boolean;
   updated_at: string | null;
 }
 

@@ -32,6 +32,10 @@ REQUIRED_COLUMNS: Dict[str, List[Tuple[str, str, str]]] = {
         ("attributed_ad_id", "INTEGER", "INTEGER"),
         ("is_order_bump", "BOOLEAN NOT NULL DEFAULT FALSE", "BOOLEAN NOT NULL DEFAULT 0"),
         ("parent_transaction_id", "VARCHAR(128)", "VARCHAR(128)"),
+        ("marketplace_fee_cents", "BIGINT NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0"),
+    ],
+    "finance_settings": [
+        ("coproducer_shares_traffic", "BOOLEAN NOT NULL DEFAULT FALSE", "BOOLEAN NOT NULL DEFAULT 0"),
     ],
     "ad_campaigns": [
         ("category", "VARCHAR(24) NOT NULL DEFAULT 'sales'", "VARCHAR(24) NOT NULL DEFAULT 'sales'"),

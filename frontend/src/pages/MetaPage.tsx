@@ -64,6 +64,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [includeHidden, setIncludeHidden] = useState(false);
+  const [onlyWithSales, setOnlyWithSales] = useState(false);
   const [preset, setPreset] = useState("last_30d");
   const [adAccountId, setAdAccountId] = useState("");
   const [productId, setProductId] = useState("");
@@ -106,6 +107,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
         sort_by: sortBy,
         sort_dir: sortDir,
         include_hidden: String(includeHidden),
+        only_with_sales: String(onlyWithSales),
       });
       if (search.trim()) params.set("search", search.trim());
       if (statusFilter !== "ALL") params.set("status", statusFilter);
@@ -128,7 +130,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
           if (!silent) setLoading(false);
         });
     },
-    [level, preset, page, sortBy, sortDir, includeHidden, search, statusFilter, categoryFilter, adAccountId, productId, drillCampaign, drillAdSet, showToast]
+    [level, preset, page, sortBy, sortDir, includeHidden, onlyWithSales, search, statusFilter, categoryFilter, adAccountId, productId, drillCampaign, drillAdSet, showToast]
   );
 
   useEffect(() => { loadFilters(); }, [loadFilters]);
@@ -344,6 +346,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
           statusFilter={statusFilter}
           categoryFilter={categoryFilter}
           includeHidden={includeHidden}
+          onlyWithSales={onlyWithSales}
           preset={preset}
           adAccountId={adAccountId}
           productId={productId}
@@ -365,6 +368,10 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
           }}
           onToggleIncludeHidden={() => {
             setIncludeHidden((prev) => !prev);
+            setPage(1);
+          }}
+          onToggleOnlyWithSales={() => {
+            setOnlyWithSales((prev) => !prev);
             setPage(1);
           }}
           onPresetChange={(v) => {

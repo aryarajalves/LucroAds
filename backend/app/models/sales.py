@@ -60,6 +60,7 @@ class Order(Base):
     gross_amount_cents: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     net_amount_cents: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     platform_fee_cents: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    marketplace_fee_cents: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     currency: Mapped[str] = mapped_column(String(10), default="BRL", nullable=False)
     is_order_bump: Mapped[bool] = mapped_column(Boolean, default=False, index=True, nullable=False)
     parent_transaction_id: Mapped[Optional[str]] = mapped_column(
@@ -107,6 +108,7 @@ class FinanceSetting(Base):
     sales_tax_percent: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     default_gateway_fee_percent: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     default_product_cost_cents: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    coproducer_shares_traffic: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now_business, onupdate=now_business
     )

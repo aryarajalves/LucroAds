@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, Eye, EyeOff, Loader2, RefreshCw } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Loader2, RefreshCw, ShoppingBag } from "lucide-react";
 
 import { formatDateTimeBR } from "../lib/api";
 import { MetaColumnKey, MetaColumnsMenu } from "./MetaColumnsMenu";
@@ -42,6 +42,7 @@ interface MetaFiltersBarProps {
   statusFilter: string;
   categoryFilter: string;
   includeHidden: boolean;
+  onlyWithSales: boolean;
   preset: string;
   adAccountId: string;
   productId: string;
@@ -53,6 +54,7 @@ interface MetaFiltersBarProps {
   onStatusChange: (v: string) => void;
   onCategoryChange: (v: string) => void;
   onToggleIncludeHidden: () => void;
+  onToggleOnlyWithSales: () => void;
   onPresetChange: (v: string) => void;
   onAdAccountChange: (v: string) => void;
   onProductChange: (v: string) => void;
@@ -72,6 +74,7 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
   statusFilter,
   categoryFilter,
   includeHidden,
+  onlyWithSales,
   preset,
   adAccountId,
   productId,
@@ -83,6 +86,7 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
   onStatusChange,
   onCategoryChange,
   onToggleIncludeHidden,
+  onToggleOnlyWithSales,
   onPresetChange,
   onAdAccountChange,
   onProductChange,
@@ -141,6 +145,21 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
               </button>
             </>
           )}
+
+          <button
+            type="button"
+            onClick={onToggleOnlyWithSales}
+            aria-pressed={onlyWithSales}
+            title="Ocultar do painel tudo que não teve vendas no período"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+              onlyWithSales
+                ? "bg-emerald-50 border-emerald-300 text-emerald-700"
+                : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>{onlyWithSales ? "Só com vendas (ativo)" : "Só com vendas"}</span>
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

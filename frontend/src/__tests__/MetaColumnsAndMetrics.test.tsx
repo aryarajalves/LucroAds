@@ -11,6 +11,7 @@ import {
   reorderMetaColumns,
 } from "../components/MetaColumnsMenu";
 import { MetaDataTable } from "../components/MetaDataTable";
+import { MetaFiltersBar } from "../components/MetaFiltersBar";
 import { MetaLevelResponse } from "../types/api";
 
 describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
@@ -191,5 +192,47 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
     fireEvent.drop(headers[2], { dataTransfer });
 
     expect(onReorder).toHaveBeenCalledWith("ctr", "cpc");
+  });
+
+  it("aciona o filtro Só com vendas na MetaFiltersBar", () => {
+    const onToggleOnlyWithSales = vi.fn();
+    render(
+      <MetaFiltersBar
+        showCategoryControls
+        lastSyncAt={null}
+        syncDays="7"
+        syncing={false}
+        search=""
+        statusFilter="ALL"
+        categoryFilter="ALL"
+        includeHidden={false}
+        onlyWithSales={false}
+        preset="last_30d"
+        adAccountId=""
+        productId=""
+        accountOptions={[{ value: "", label: "Qualquer" }]}
+        productOptions={[{ value: "", label: "Qualquer" }]}
+        onSyncDaysChange={vi.fn()}
+        onSync={vi.fn()}
+        onSearchChange={vi.fn()}
+        onStatusChange={vi.fn()}
+        onCategoryChange={vi.fn()}
+        onToggleIncludeHidden={vi.fn()}
+        onToggleOnlyWithSales={onToggleOnlyWithSales}
+        onPresetChange={vi.fn()}
+        onAdAccountChange={vi.fn()}
+        onProductChange={vi.fn()}
+        visibleColumns={DEFAULT_META_COLUMNS}
+        columnOrder={DEFAULT_META_COLUMN_ORDER}
+        onToggleColumn={vi.fn()}
+        onReorderColumns={vi.fn()}
+        onResetColumns={vi.fn()}
+      />
+    );
+
+    const btn = screen.getByRole("button", { name: /Só com vendas/i });
+    expect(btn).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(btn);
+    expect(onToggleOnlyWithSales).toHaveBeenCalledTimes(1);
   });
 });
