@@ -1,5 +1,6 @@
 import hmac
 import logging
+import re
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, Optional, Tuple
@@ -274,6 +275,39 @@ def reattribute_unlinked_orders(db: Session) -> int:
     return updated
 
 
+_HOTMART_BUNDLE_RE = re.compile(r"^(.+?)C(\d+)$", re.IGNORECASE)
+
+
+def _classify_hotmart_order_bump(
+    tx_id: str,
+    order_bump_obj: Dict[str, Any],
+) -> Tuple[bool, Optional[str]]:
+    """Classifica se a transação Hotmart é Order Bump e resolve o parent_transaction_id.
+
+    Na Hotmart v2.0.0, compras com Order Bump recebem sufixos C1 (produto principal)
+    e C2/C3/C4... (Order Bumps), mas o payload da C1 também pode vir com
+    `order_bump.is_order_bump=true` e `parent_purchase_transaction` sem o sufixo C1.
+    """
+    parent_tx_raw = str(order_bump_obj.get("parent_purchase_transaction") or "").strip()
+    match = _HOTMART_BUNDLE_RE.match(tx_id)
+    if match:
+        base_tx = match.group(1)
+        bundle_idx = int(match.group(2))
+        if bundle_idx == 1:
+            # C1 é sempre o produto principal, nunca Order Bump
+            return False, None
+        # C2, C3, C4... são sempre Order Bumps vinculados ao C1
+        if parent_tx_raw and parent_tx_raw.upper().endswith("C1") and parent_tx_raw != tx_id:
+            parent_tx_id = parent_tx_raw[:128]
+        else:
+            parent_tx_id = f"{base_tx}C1"[:128]
+        return True, parent_tx_id
+
+    parent_tx_id = parent_tx_raw[:128] if parent_tx_raw and parent_tx_raw != tx_id else None
+    is_order_bump = bool(order_bump_obj.get("is_order_bump", False)) or bool(parent_tx_id)
+    return is_order_bump, parent_tx_id
+
+
 def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
     """Processa evento Webhook Hotmart de forma idempotente e resiliente a eventos fora de ordem."""
     event_name = str(payload.get("event") or "PURCHASE_APPROVED").upper().strip()
@@ -324,11 +358,9 @@ def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
     fee_cents = max(gross_cents - net_cents, 0)
     currency = str(price_obj.get("currency_value") or "BRL")[:10]
 
-    # Identificação de Order Bump (Hotmart data.purchase.order_bump)
+    # Identificação de Order Bump (Hotmart data.purchase.order_bump + regra de sufixo C1/C2+)
     order_bump_obj = purchase.get("order_bump") if isinstance(purchase.get("order_bump"), dict) else {}
-    parent_tx_raw = str(order_bump_obj.get("parent_purchase_transaction") or "").strip()
-    parent_tx_id = parent_tx_raw[:128] if parent_tx_raw and parent_tx_raw != tx_id else None
-    is_order_bump = bool(order_bump_obj.get("is_order_bump", False)) or bool(parent_tx_id)
+    is_order_bump, parent_tx_id = _classify_hotmart_order_bump(tx_id, order_bump_obj)
 
     # UTMs e atribuição
     tracking_input: Dict[str, Any] = {}
@@ -343,9 +375,12 @@ def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
 
     # Se o Order Bump veio sem UTMs/sck, herda a atribuição da venda principal (parent_transaction_id)
     if not camp_id and parent_tx_id:
+        candidate_parents = [parent_tx_id]
+        if not parent_tx_id.upper().endswith("C1"):
+            candidate_parents.append(f"{parent_tx_id}C1")
         parent_order = (
             db.query(Order)
-            .filter(Order.platform == "hotmart", Order.external_transaction_id == parent_tx_id)
+            .filter(Order.platform == "hotmart", Order.external_transaction_id.in_(candidate_parents))
             .first()
         )
         if parent_order and parent_order.attributed_campaign_id:
@@ -426,9 +461,11 @@ def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:
             order.attributed_campaign_id = camp_id
             order.attributed_ad_set_id = adset_id
             order.attributed_ad_id = ad_id
-        if is_order_bump and not order.is_order_bump:
-            order.is_order_bump = True
-        if parent_tx_id and not order.parent_transaction_id:
+        if order.is_order_bump != is_order_bump:
+            order.is_order_bump = is_order_bump
+        if not is_order_bump:
+            order.parent_transaction_id = None
+        elif parent_tx_id and not order.parent_transaction_id:
             order.parent_transaction_id = parent_tx_id
         if marketplace_fee_cents > 0 and order.marketplace_fee_cents != marketplace_fee_cents:
             order.marketplace_fee_cents = marketplace_fee_cents

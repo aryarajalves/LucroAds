@@ -117,6 +117,15 @@ def run_schema_migrations(engine: Engine) -> None:
                         ")"
                     )
                 )
+            # Na Hotmart, sufixo C1 é sempre o produto principal (nunca Order Bump)
+            false_lit = "0" if dialect == "sqlite" else "FALSE"
+            conn.execute(
+                text(
+                    f"UPDATE orders SET is_order_bump = {false_lit}, parent_transaction_id = NULL "
+                    "WHERE platform = 'hotmart' AND UPPER(external_transaction_id) LIKE '%C1' "
+                    f"AND is_order_bump != {false_lit}"
+                )
+            )
 
         if inspector.has_table("ad_campaigns"):
             conn.execute(
