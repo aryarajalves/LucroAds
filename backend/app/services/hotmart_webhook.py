@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import parse_qs
 
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -134,43 +135,143 @@ def _parse_timestamp_sp(raw_ts: Any) -> datetime:
     return now_business()
 
 
+def _find_ad_match(
+    db: Session,
+    ext_id: Optional[str],
+    name: Optional[str],
+) -> Optional[AdCreative]:
+    active_first = case((AdCreative.status == "ACTIVE", 0), else_=1)
+    if ext_id:
+        obj = db.query(AdCreative).filter(AdCreative.external_id == ext_id).first()
+        if obj:
+            return obj
+    if name:
+        return (
+            db.query(AdCreative)
+            .filter(func.lower(AdCreative.name) == name.lower())
+            .order_by(active_first.asc(), AdCreative.id.desc())
+            .first()
+        )
+    return None
+
+
+def _find_adset_match(
+    db: Session,
+    ext_id: Optional[str],
+    name: Optional[str],
+) -> Optional[AdSet]:
+    active_first = case((AdSet.status == "ACTIVE", 0), else_=1)
+    if ext_id:
+        obj = db.query(AdSet).filter(AdSet.external_id == ext_id).first()
+        if obj:
+            return obj
+    if name:
+        return (
+            db.query(AdSet)
+            .filter(func.lower(AdSet.name) == name.lower())
+            .order_by(active_first.asc(), AdSet.id.desc())
+            .first()
+        )
+    return None
+
+
+def _find_campaign_match(
+    db: Session,
+    ext_id: Optional[str],
+    name: Optional[str],
+) -> Optional[AdCampaign]:
+    active_first = case((AdCampaign.status == "ACTIVE", 0), else_=1)
+    if ext_id:
+        obj = db.query(AdCampaign).filter(AdCampaign.external_id == ext_id).first()
+        if obj:
+            return obj
+    if name:
+        return (
+            db.query(AdCampaign)
+            .filter(func.lower(AdCampaign.name) == name.lower())
+            .order_by(active_first.asc(), AdCampaign.id.desc())
+            .first()
+        )
+    return None
+
+
 def _attribute_order_to_ads(
     db: Session,
     utms: Dict[str, Optional[str]],
 ) -> Tuple[Optional[int], Optional[int], Optional[int], Optional[int]]:
-    """Vincula pedido a (account_id, campaign_id, ad_set_id, ad_id) usando ID ou nome."""
+    """Vincula pedido a (account_id, campaign_id, ad_set_id, ad_id) via UTMs ou sck/src simples."""
     ad_ext_id, ad_name = _extract_id_and_name(utms.get("utm_content"))
     adset_ext_id, adset_name = _extract_id_and_name(utms.get("utm_medium"))
     camp_ext_id, camp_name = _extract_id_and_name(utms.get("utm_campaign"))
 
-    # 1. Tenta match mais específico (Anúncio)
-    ad_obj: Optional[AdCreative] = None
-    if ad_ext_id:
-        ad_obj = db.query(AdCreative).filter(AdCreative.external_id == ad_ext_id).first()
-    elif ad_name:
-        ad_obj = db.query(AdCreative).filter(AdCreative.name == ad_name).first()
+    # 1. Tenta match estruturado (Anúncio -> Conjunto -> Campanha)
+    ad_obj = _find_ad_match(db, ad_ext_id, ad_name)
     if ad_obj:
         return ad_obj.ad_account_id, ad_obj.campaign_id, ad_obj.ad_set_id, ad_obj.id
 
-    # 2. Tenta Conjunto (AdSet)
-    adset_obj: Optional[AdSet] = None
-    if adset_ext_id:
-        adset_obj = db.query(AdSet).filter(AdSet.external_id == adset_ext_id).first()
-    elif adset_name:
-        adset_obj = db.query(AdSet).filter(AdSet.name == adset_name).first()
+    adset_obj = _find_adset_match(db, adset_ext_id, adset_name)
     if adset_obj:
         return adset_obj.ad_account_id, adset_obj.campaign_id, adset_obj.id, None
 
-    # 3. Tenta Campanha
-    camp_obj: Optional[AdCampaign] = None
-    if camp_ext_id:
-        camp_obj = db.query(AdCampaign).filter(AdCampaign.external_id == camp_ext_id).first()
-    elif camp_name:
-        camp_obj = db.query(AdCampaign).filter(AdCampaign.name == camp_name).first()
+    camp_obj = _find_campaign_match(db, camp_ext_id, camp_name)
     if camp_obj:
         return camp_obj.ad_account_id, camp_obj.id, None, None
 
+    # 2. Fallback: sck / src simples (ex.: Hotmart origin.sck = nome exato do anúncio/conjunto/campanha)
+    for raw_tag in (utms.get("sck"), utms.get("src")):
+        if not raw_tag or not raw_tag.strip():
+            continue
+        raw_ext_id, raw_name = _extract_id_and_name(raw_tag)
+
+        ad_fb = _find_ad_match(db, raw_ext_id, raw_name)
+        if ad_fb:
+            return ad_fb.ad_account_id, ad_fb.campaign_id, ad_fb.ad_set_id, ad_fb.id
+
+        adset_fb = _find_adset_match(db, raw_ext_id, raw_name)
+        if adset_fb:
+            return adset_fb.ad_account_id, adset_fb.campaign_id, adset_fb.id, None
+
+        camp_fb = _find_campaign_match(db, raw_ext_id, raw_name)
+        if camp_fb:
+            return camp_fb.ad_account_id, camp_fb.id, None, None
+
     return None, None, None, None
+
+
+def reattribute_unlinked_orders(db: Session) -> int:
+    """Reprocessa pedidos ainda sem atribuição de campanha usando UTMs e sck/src salvos."""
+    unlinked = (
+        db.query(Order)
+        .filter(Order.attributed_campaign_id.is_(None))
+        .all()
+    )
+    updated = 0
+    for order in unlinked:
+        if not any((order.utm_content, order.utm_medium, order.utm_campaign, order.sck, order.src)):
+            continue
+        utms = _parse_utms_from_tracking(
+            {
+                "utm_source": order.utm_source,
+                "utm_medium": order.utm_medium,
+                "utm_campaign": order.utm_campaign,
+                "utm_content": order.utm_content,
+                "utm_term": order.utm_term,
+                "sck": order.sck,
+                "src": order.src,
+            }
+        )
+        acc_id, camp_id, adset_id, ad_id = _attribute_order_to_ads(db, utms)
+        if camp_id:
+            order.attributed_account_id = acc_id
+            order.attributed_campaign_id = camp_id
+            order.attributed_ad_set_id = adset_id
+            order.attributed_ad_id = ad_id
+            updated += 1
+
+    if updated > 0:
+        db.commit()
+        logger.info("Reatribuição automática vinculou %d pedido(s) a campanhas da Meta Ads.", updated)
+    return updated
 
 
 def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:

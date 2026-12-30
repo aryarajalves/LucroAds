@@ -16,6 +16,7 @@ from app.models import (
     AdSet,
     IntegrationConfig,
 )
+from app.services.hotmart_webhook import reattribute_unlinked_orders
 
 logger = logging.getLogger(__name__)
 
@@ -445,6 +446,11 @@ class MetaAdsSyncService:
                 cfg.last_sync_at = now_business()
                 cfg.last_error = "; ".join(summary["errors"]) if summary["errors"] else None
                 db.commit()
+
+            try:
+                summary["reattributed_orders"] = reattribute_unlinked_orders(db)
+            except Exception as reattr_exc:
+                logger.warning("Falha ao reatribuir pedidos pós-sync Meta: %s", reattr_exc)
 
             return summary
         except Exception as exc:

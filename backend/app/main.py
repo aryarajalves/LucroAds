@@ -15,6 +15,7 @@ from app.db.migrations import run_schema_migrations, seed_initial_data
 from app.db.session import SessionLocal, engine
 from app.models import IntegrationConfig
 from app.services.backup_service import get_or_create_backup_settings, run_backup_now
+from app.services.hotmart_webhook import reattribute_unlinked_orders
 from app.services.meta_sync import MetaAdsSyncService, get_effective_meta_credentials
 
 logging.basicConfig(
@@ -104,6 +105,7 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     db = SessionLocal()
     try:
         seed_initial_data(db)
+        reattribute_unlinked_orders(db)
     finally:
         db.close()
     backup_task = asyncio.create_task(_backup_scheduler_loop())
