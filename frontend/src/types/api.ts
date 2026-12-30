@@ -146,6 +146,8 @@ export interface MetaRow {
   profit_cents: number;
   roas: number | null;
   impressions: number;
+  reach?: number;
+  frequency?: number | null;
   clicks: number;
   link_clicks?: number;
   cpc_cents?: number | null;
@@ -169,6 +171,8 @@ export interface MetaLevelResponse extends PaginatedResponse<MetaRow> {
     profit_cents: number;
     roas: number | null;
     impressions?: number;
+    reach?: number;
+    frequency?: number | null;
     clicks?: number;
     link_clicks?: number;
     cpc_cents?: number | null;

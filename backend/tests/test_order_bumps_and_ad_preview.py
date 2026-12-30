@@ -2,6 +2,7 @@ import asyncio
 from datetime import datetime
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 
 from app.core.timezone import now_business, today_business
@@ -252,6 +253,7 @@ def test_ad_creative_preview_streams_video_or_falls_back_to_iframe():
         db.close()
 
 
+@pytest.mark.regression
 def test_hotmart_c1_never_classified_as_order_bump_and_c2_inherits_parent():
     """Regressão: Hotmart envia order_bump.is_order_bump=true e parent_purchase_transaction sem C1 no próprio C1."""
     _reset_db()

@@ -8,7 +8,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_admin
+from app.api.deps import require_super_admin
 from app.core.timezone import now_business
 from app.db.session import get_db
 from app.models import BackupRecord, User
@@ -56,7 +56,7 @@ class BackupRenameRequest(BaseModel):
 @router.get("/overview")
 def backup_overview(
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     return get_backup_overview(db)
 
@@ -67,7 +67,7 @@ def list_backups(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> PaginatedResponse[BackupRecordOut]:
     q = db.query(BackupRecord)
     if backup_type and backup_type.lower() != "all":
@@ -91,7 +91,7 @@ def list_backups(
 @router.post("/run", response_model=BackupRecordOut, status_code=status.HTTP_201_CREATED)
 def trigger_manual_backup(
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> BackupRecordOut:
     try:
         rec = run_backup_now(db, backup_type="manual")
@@ -108,7 +108,7 @@ def trigger_manual_backup(
 def update_backup_settings(
     payload: BackupSettingUpdate,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     cfg = get_or_create_backup_settings(db)
     cfg.enabled = payload.enabled
@@ -127,7 +127,7 @@ def update_backup_settings(
 async def import_backup_file(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> BackupRecordOut:
     chunks = []
     total_read = 0
@@ -154,7 +154,7 @@ async def import_backup_file(
 def download_backup(
     backup_id: int,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> Response:
     rec = db.query(BackupRecord).filter(BackupRecord.id == backup_id).first()
     if not rec:
@@ -178,7 +178,7 @@ def rename_backup(
     backup_id: int,
     payload: BackupRenameRequest,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> BackupRecordOut:
     rec = db.query(BackupRecord).filter(BackupRecord.id == backup_id).first()
     if not rec:
@@ -193,7 +193,7 @@ def rename_backup(
 def restore_backup(
     backup_id: int,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> Dict[str, str]:
     rec = db.query(BackupRecord).filter(BackupRecord.id == backup_id).first()
     if not rec:
@@ -213,7 +213,7 @@ def restore_backup(
 def delete_backup(
     backup_id: int,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> None:
     rec = db.query(BackupRecord).filter(BackupRecord.id == backup_id).first()
     if not rec:

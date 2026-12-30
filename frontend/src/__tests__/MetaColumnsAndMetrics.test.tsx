@@ -60,6 +60,8 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
           profit_cents: 20000,
           roas: 3.0,
           impressions: 2000,
+          reach: 1000,
+          frequency: 2.0,
           clicks: 50,
           link_clicks: 50,
           cpc_cents: 200,
@@ -84,6 +86,8 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
         profit_cents: 20000,
         roas: 3.0,
         impressions: 2000,
+        reach: 1000,
+        frequency: 2.0,
         clicks: 50,
         cpc_cents: 200,
         ctr_percent: 2.5,
@@ -100,6 +104,7 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
       cpc: true,
       ctr: true,
       cpm: true,
+      frequency: true,
       landing_page_views: true,
       cost_per_view: true,
       initiate_checkout: true,
@@ -128,6 +133,7 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
 
     expect(screen.getAllByText("R$ 2,00").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("2,50%").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("2,00").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("R$ 50,00").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("40").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("R$ 2,50").length).toBeGreaterThanOrEqual(1);

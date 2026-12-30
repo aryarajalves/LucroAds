@@ -127,6 +127,26 @@ def run_schema_migrations(engine: Engine) -> None:
                 )
             )
 
+        if inspector.has_table("mcp_tokens"):
+            conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_mcp_tokens_token_hash "
+                    "ON mcp_tokens (token_hash)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_mcp_tokens_is_active "
+                    "ON mcp_tokens (is_active)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_mcp_tokens_created_at "
+                    "ON mcp_tokens (created_at)"
+                )
+            )
+
         if inspector.has_table("ad_campaigns"):
             conn.execute(
                 text(

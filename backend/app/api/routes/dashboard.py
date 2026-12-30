@@ -133,6 +133,7 @@ def meta_hierarchy(
         "cpc",
         "ctr",
         "cpm",
+        "frequency",
         "landing_page_views",
         "initiate_checkout",
         "cost_per_view",

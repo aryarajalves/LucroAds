@@ -34,3 +34,10 @@
   - `finance_settings.coproducer_shares_traffic` (`BOOLEAN NOT NULL DEFAULT FALSE` / SQLite `0`) — define se o coprodutor participa dos custos de tráfego (usando `gross_amount_cents - marketplace_fee_cents` no faturamento líquido)
 - **Auto-migração no startup:** incluídas em `REQUIRED_COLUMNS` de `backend/app/db/migrations.py` (executada no `lifespan` do `backend/app/main.py`).
 - **Script rastreável:** `backend/scripts/2026_12_30_add_coproducer_and_marketplace_fee.py`
+
+## 2026-12-30 — Tokens de Acesso do Servidor MCP (`mcp_tokens`)
+- **Tabela criada:** `mcp_tokens`
+- **Colunas:** `id`, `name`, `token_prefix`, `token_hash` (SHA-256 único), `scopes` (JSON), `is_active`, `expires_at`, `last_used_at`, `created_by_user_id` (FK `users.id`), `created_at`
+- **Índices:** `ix_mcp_tokens_token_hash` (unique), `ix_mcp_tokens_is_active`, `ix_mcp_tokens_created_at`
+- **Auto-migração no startup:** `Base.metadata.create_all` + criação explícita dos índices em `backend/app/db/migrations.py` (PostgreSQL e SQLite).
+- **Script rastreável:** `backend/scripts/2026_12_30_add_mcp_tokens_table.py`

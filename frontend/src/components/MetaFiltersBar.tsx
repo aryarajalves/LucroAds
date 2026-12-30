@@ -145,17 +145,17 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
   return (
     <>
       {/* Barra principal compacta — 1 única linha clean */}
-      <div className="px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="px-3.5 sm:px-5 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <span
             title={`Última sincronização: ${formatDateTimeBR(lastSyncAt)}`}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500 text-white text-xs font-medium"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-500 text-white text-xs font-medium shrink-0"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             Rastreamento ativo
           </span>
 
-          <div className="w-44">
+          <div className="flex-1 min-w-[140px] sm:flex-none sm:w-44">
             <SearchableSelect
               value={preset}
               options={PERIOD_OPTIONS}
@@ -244,7 +244,7 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
       {/* Gaveta recolhível de filtros e controles avançados */}
       {showMoreInfo && (
         <div className="border-b border-slate-100 bg-slate-50/40">
-          <div className="px-5 py-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="px-3.5 sm:px-5 py-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium text-slate-500">Nome</span>
               <input
@@ -303,7 +303,7 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
             />
           </div>
 
-          <div className="px-5 py-2.5 border-t border-slate-100/80 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="px-3.5 sm:px-5 py-2.5 border-t border-slate-100/80 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2.5">
               {showCategoryControls && (
                 <>

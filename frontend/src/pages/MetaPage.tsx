@@ -334,7 +334,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
       )}
 
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
-        <div className="grid grid-cols-5 border-b border-slate-200">
+        <div className="flex overflow-x-auto md:grid md:grid-cols-5 border-b border-slate-200">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const active = level === tab.key;
@@ -347,13 +347,13 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
                 key={tab.key}
                 type="button"
                 onClick={() => handleTabChange(tab.key)}
-                className={`flex items-center justify-center gap-2 py-3.5 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+                className={`flex items-center justify-center gap-2 px-4 md:px-2 py-3 sm:py-3.5 text-xs sm:text-sm font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? activeCls
                     : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4 shrink-0" />
                 <span>{tab.label}</span>
               </button>
             );

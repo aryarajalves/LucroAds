@@ -35,7 +35,8 @@ function getInitialPage(): PageKey {
 
 function canUserAccessPage(user: User, page: PageKey): boolean {
   if (user.role === "super_admin") return true;
-  if (page === "usuarios" || page === "servidor") return user.role === "admin";
+  if (page === "servidor") return false;
+  if (page === "usuarios") return user.role === "admin";
   if (user.permissions && page in user.permissions) {
     return Boolean(user.permissions[page]);
   }
@@ -49,9 +50,11 @@ const AppShell: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [activePage, setActivePage] = useState<PageKey>(getInitialPage);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleNavigate = (page: PageKey) => {
     setActivePage(page);
+    setMobileMenuOpen(false);
     if (!window.location.search.includes("__ui_audit=1")) {
       localStorage.setItem(ACTIVE_PAGE_STORAGE_KEY, page);
     }
@@ -114,20 +117,25 @@ const AppShell: React.FC = () => {
   }
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex bg-[#f5f7fb]">
+    <div className="h-dvh w-full overflow-hidden flex bg-[#f5f7fb]">
       <Sidebar
         activePage={activePage}
         onNavigate={handleNavigate}
         user={user}
         onLogout={handleLogout}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
-      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
-        <Topbar title={PAGE_TITLES[activePage]} />
-        <main className="flex-1 p-6 overflow-y-auto">
+      <div className="flex-1 flex flex-col min-w-0 h-dvh overflow-hidden">
+        <Topbar
+          title={PAGE_TITLES[activePage]}
+          onOpenMobileMenu={() => setMobileMenuOpen(true)}
+        />
+        <main className="flex-1 p-3 sm:p-5 lg:p-6 overflow-y-auto overflow-x-hidden">
           {activePage === "resumo" && <ResumoPage />}
           {activePage === "meta" && <MetaPage onNavigate={handleNavigate} />}
           {activePage === "usuarios" && <UsuariosPage />}
-          {activePage === "configuracoes" && <ConfiguracoesPage />}
+          {activePage === "configuracoes" && <ConfiguracoesPage userRole={user.role} />}
           {activePage === "servidor" && <ServidorLogsPage />}
         </main>
       </div>

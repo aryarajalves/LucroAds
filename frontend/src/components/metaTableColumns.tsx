@@ -25,6 +25,7 @@ export type MetaSortKey =
   | "cpc"
   | "ctr"
   | "cpm"
+  | "frequency"
   | "landing_page_views"
   | "cost_per_view"
   | "initiate_checkout"
@@ -45,6 +46,7 @@ export interface MetaColumnDef {
 
 const fmtOptBRL = (v?: number | null) => (v != null ? formatBRL(v) : "N/A");
 const fmtOptPct = (v?: number | null) => (v != null ? `${v.toFixed(2).replace(".", ",")}%` : "N/A");
+const fmtOptDec = (v?: number | null) => (v != null ? v.toFixed(2).replace(".", ",") : "N/A");
 const fmtInt = (v?: number | null) => (v ?? 0).toLocaleString("pt-BR");
 
 export function formatMetaStatusLabel(status: string): string {
@@ -173,6 +175,15 @@ export const META_METRIC_COLUMNS: MetaColumnDef[] = [
     sortKey: "cpm",
     renderSummary: (s) => fmtOptBRL(s?.cpm_cents),
     renderRow: (row) => fmtOptBRL(row.cpm_cents),
+  },
+  {
+    key: "frequency",
+    label: "Frequência",
+    sortKey: "frequency",
+    renderSummary: (s) => fmtOptDec(s?.frequency),
+    renderRow: (row) => fmtOptDec(row.frequency),
+    rowClassName: (row) =>
+      row.frequency != null && row.frequency >= 3 ? "font-medium text-amber-600" : "text-slate-700",
   },
   {
     key: "landing_page_views",

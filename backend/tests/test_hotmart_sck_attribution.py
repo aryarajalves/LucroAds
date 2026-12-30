@@ -1,3 +1,5 @@
+import pytest
+
 from app.db.migrations import run_schema_migrations, seed_initial_data
 from app.db.session import Base
 from app.models import AdAccount, AdCampaign, AdCreative, AdSet
@@ -39,6 +41,7 @@ def _make_hotmart_payload(tx_id: str, sck: str):
     }
 
 
+@pytest.mark.regression
 def test_hotmart_simple_sck_matches_ad_name_and_populates_full_hierarchy():
     """Valida atribuição automática quando Hotmart envia apenas origin.sck com o nome do anúncio."""
     _reset_db()
@@ -91,6 +94,7 @@ def test_hotmart_simple_sck_matches_ad_name_and_populates_full_hierarchy():
         db.close()
 
 
+@pytest.mark.regression
 def test_reattribute_unlinked_orders_links_sales_received_before_meta_sync():
     """Ordem inversa: venda chega antes do anúncio existir; após sync, reatribuição vincula."""
     _reset_db()

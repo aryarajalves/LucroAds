@@ -96,6 +96,7 @@ def test_meta_campaigns_returns_cpc_ctr_views_ic_and_costs_with_zero_safety():
                 metric_date=today_dt,
                 spend_cents=10000,
                 impressions=2000,
+                reach=1000,
                 clicks=60,
                 link_clicks=50,
                 landing_page_views=40,
@@ -135,6 +136,8 @@ def test_meta_campaigns_returns_cpc_ctr_views_ic_and_costs_with_zero_safety():
     assert f1["cpc_cents"] == 200
     assert f1["ctr_percent"] == 2.5
     assert f1["cpm_cents"] == 5000
+    assert f1["reach"] == 1000
+    assert f1["frequency"] == 2.0
     assert f1["landing_page_views"] == 40
     assert f1["cost_per_view_cents"] == 250
     assert f1["initiate_checkout"] == 10
@@ -144,6 +147,7 @@ def test_meta_campaigns_returns_cpc_ctr_views_ic_and_costs_with_zero_safety():
     assert f2["cpc_cents"] is None
     assert f2["ctr_percent"] is None
     assert f2["cpm_cents"] is None
+    assert f2["frequency"] is None
     assert f2["cost_per_view_cents"] is None
     assert f2["cost_per_ic_cents"] is None
 
@@ -154,8 +158,12 @@ def test_meta_campaigns_returns_cpc_ctr_views_ic_and_costs_with_zero_safety():
     assert summary["cpc_cents"] is not None
     assert summary["ctr_percent"] is not None
     assert summary["cpm_cents"] is not None
+    assert summary["frequency"] == 2.0
     assert summary["cost_per_view_cents"] is not None
     assert summary["cost_per_ic_cents"] is not None
+
+    r_freq = client.get("/api/meta/campaigns?preset=today&sort_by=frequency&sort_dir=desc", headers=headers)
+    assert r_freq.status_code == 200
 
     # Valida que todas as novas chaves de ordenação são aceitas sem erro
     for sort_col in ("cpc", "ctr", "cpm", "landing_page_views", "cost_per_view", "initiate_checkout", "cost_per_ic"):

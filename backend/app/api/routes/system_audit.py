@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_admin
+from app.api.deps import require_super_admin
 from app.db.session import get_db
 from app.models import SystemHealthAudit, User
 from app.schemas.schemas import PaginatedResponse
@@ -61,7 +61,7 @@ class SystemAuditOut(BaseModel):
 def run_audit(
     payload: AuditRunRequest = AuditRunRequest(),
     db: Session = Depends(get_db),
-    current_admin: User = Depends(require_admin),
+    current_admin: User = Depends(require_super_admin),
 ) -> SystemAuditOut:
     audit = run_system_health_audit(
         db=db,
@@ -77,7 +77,7 @@ def patch_ui_audit(
     audit_id: int,
     payload: UiAuditReportPayload,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> SystemAuditOut:
     audit = attach_ui_audit_report(db, audit_id, payload.model_dump())
     if not audit:
@@ -93,7 +93,7 @@ def list_audit_history(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=10, ge=1, le=100),
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> PaginatedResponse[SystemAuditOut]:
     q = db.query(SystemHealthAudit)
     total = q.count()
@@ -116,7 +116,7 @@ def list_audit_history(
 def delete_audit_history(
     audit_id: int,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> None:
     audit = db.query(SystemHealthAudit).filter(SystemHealthAudit.id == audit_id).first()
     if not audit:

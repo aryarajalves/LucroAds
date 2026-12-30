@@ -8,7 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import auth, backups, dashboard, finance, infra, integrations, system_audit, users
+from app.api.routes import auth, backups, dashboard, finance, infra, integrations, mcp, system_audit, users
 from app.core.config import get_settings
 from app.core.timezone import now_business
 from app.db.migrations import run_schema_migrations, seed_initial_data
@@ -160,3 +160,4 @@ app.include_router(users.router, prefix="/api")
 app.include_router(infra.router, prefix="/api")
 app.include_router(backups.router, prefix="/api")
 app.include_router(system_audit.router, prefix="/api")
+app.include_router(mcp.router, prefix="/api")

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import require_admin
+from app.api.deps import require_super_admin
 from app.core.timezone import now_business
 from app.db.session import get_db
 from app.models import User
@@ -40,7 +40,7 @@ class TestWebhookRequest(BaseModel):
 @router.get("/metrics")
 def get_infra_metrics(
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     return collect_infra_snapshot(db)
 
@@ -49,7 +49,7 @@ def get_infra_metrics(
 def update_infra_alerts(
     payload: InfraAlertUpdate,
     db: Session = Depends(get_db),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         safe_url = validate_safe_webhook_url(payload.webhook_url)
@@ -89,7 +89,7 @@ def update_infra_alerts(
 @router.post("/alerts/test-webhook")
 async def test_infra_webhook(
     payload: TestWebhookRequest,
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         safe_url = validate_safe_webhook_url(payload.webhook_url)
@@ -136,7 +136,7 @@ def get_container_logs(
     date_str: Optional[str] = Query(default=None, alias="date", max_length=10),
     time_from: Optional[str] = Query(default=None, max_length=5),
     time_to: Optional[str] = Query(default=None, max_length=5),
-    _admin: User = Depends(require_admin),
+    _admin: User = Depends(require_super_admin),
 ) -> Dict[str, Any]:
     try:
         return fetch_container_logs(

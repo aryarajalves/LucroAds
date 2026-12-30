@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Check, Columns3, GripVertical, RotateCcw } from "lucide-react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, Columns3, GripVertical, RotateCcw, Search } from "lucide-react";
 
 export type MetaColumnKey =
   | "budget"
@@ -15,6 +16,7 @@ export type MetaColumnKey =
   | "cpc"
   | "ctr"
   | "cpm"
+  | "frequency"
   | "landing_page_views"
   | "cost_per_view"
   | "initiate_checkout"
@@ -36,6 +38,7 @@ export const DEFAULT_META_COLUMNS: Record<MetaColumnKey, boolean> = {
   cpc: false,
   ctr: false,
   cpm: false,
+  frequency: false,
   landing_page_views: false,
   cost_per_view: false,
   initiate_checkout: false,
@@ -58,6 +61,7 @@ export const DEFAULT_META_COLUMN_ORDER: MetaColumnKey[] = [
   "cpc",
   "ctr",
   "cpm",
+  "frequency",
   "landing_page_views",
   "cost_per_view",
   "initiate_checkout",
@@ -80,6 +84,7 @@ const COLUMN_LABELS: Record<MetaColumnKey, string> = {
   cpc: "CPC",
   ctr: "CTR",
   cpm: "CPM",
+  frequency: "Frequência",
   landing_page_views: "Views na Página",
   cost_per_view: "Custo / View",
   initiate_checkout: "Init. Checkout (IC)",
@@ -174,14 +179,54 @@ export const MetaColumnsMenu: React.FC<MetaColumnsMenuProps> = ({
   onResetDefaults,
 }) => {
   const [open, setOpen] = useState(false);
+  const [filterText, setFilterText] = useState("");
   const [draggedKey, setDraggedKey] = useState<MetaColumnKey | null>(null);
   const [dragOverKey, setDragOverKey] = useState<MetaColumnKey | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; maxHeight: number }>({
+    top: 0,
+    left: 0,
+    maxHeight: 300,
+  });
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !wrapRef.current) return;
+    const updatePosition = () => {
+      if (!wrapRef.current) return;
+      const rect = wrapRef.current.getBoundingClientRect();
+      const menuWidth = 256;
+      const viewportW = window.innerWidth || 1280;
+      const viewportH = window.innerHeight || 800;
+      const left = Math.max(12, Math.min(rect.right - menuWidth, viewportW - menuWidth - 12));
+      const spaceBelow = viewportH - rect.bottom - 16;
+      const spaceAbove = rect.top - 16;
+      const openUpward = spaceBelow < 260 && spaceAbove > spaceBelow;
+      const maxHeight = Math.max(180, Math.min(340, (openUpward ? spaceAbove : spaceBelow) - 86));
+      const top = openUpward
+        ? Math.max(12, rect.top - (maxHeight + 92))
+        : rect.bottom + 6;
+      setMenuPos({ top, left, maxHeight });
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setFilterText("");
+      return;
+    }
     const onOutside = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideBtn = wrapRef.current?.contains(target);
+      const insideMenu = menuRef.current?.contains(target);
+      if (!insideBtn && !insideMenu) {
         setOpen(false);
       }
     };
@@ -198,13 +243,119 @@ export const MetaColumnsMenu: React.FC<MetaColumnsMenuProps> = ({
 
   const activeCount = Object.values(visibleColumns).filter(Boolean).length;
   const orderedKeys = normalizeColumnOrder(columnOrder);
+  const filteredKeys = filterText.trim()
+    ? orderedKeys.filter((k) =>
+        COLUMN_LABELS[k].toLowerCase().includes(filterText.trim().toLowerCase())
+      )
+    : orderedKeys;
+
+  const menuContent = open ? (
+    <div
+      ref={menuRef}
+      role="menu"
+      style={{ top: menuPos.top, left: menuPos.left }}
+      className="fixed w-64 rounded-xl bg-white border border-slate-200 shadow-xl z-[70] py-2"
+    >
+      <div className="px-3 pb-1.5 mb-1.5 border-b border-slate-100 flex items-center justify-between">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          Colunas (arraste p/ ordenar)
+        </span>
+        <button
+          type="button"
+          onClick={onResetDefaults}
+          className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 font-medium cursor-pointer"
+        >
+          <RotateCcw className="w-3 h-3" />
+          Padrão
+        </button>
+      </div>
+
+      <div className="px-2.5 pb-1.5">
+        <div className="relative">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={filterText}
+            onChange={(e) => setFilterText(e.target.value)}
+            placeholder="Filtrar coluna..."
+            autoComplete="off"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-7 pr-2.5 py-1 text-xs text-slate-700 outline-none focus:border-blue-500 focus:bg-white"
+          />
+        </div>
+      </div>
+
+      <div
+        style={{ maxHeight: menuPos.maxHeight }}
+        className="overflow-y-auto px-1.5 pb-1 space-y-0.5"
+      >
+        {filteredKeys.length === 0 ? (
+          <div className="px-2 py-3 text-center text-xs text-slate-400">
+            Nenhuma coluna encontrada
+          </div>
+        ) : (
+          filteredKeys.map((key) => {
+            const checked = visibleColumns[key];
+            const isOver = dragOverKey === key && draggedKey !== key;
+            return (
+              <div
+                key={key}
+                draggable
+                onDragStart={(e) => {
+                  setDraggedKey(key);
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", key);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverKey !== key) setDragOverKey(key);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const src = (draggedKey || e.dataTransfer.getData("text/plain")) as MetaColumnKey;
+                  if (src && src !== key && onReorderColumns) onReorderColumns(src, key);
+                  setDraggedKey(null);
+                  setDragOverKey(null);
+                }}
+                onDragEnd={() => {
+                  setDraggedKey(null);
+                  setDragOverKey(null);
+                }}
+                className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-slate-50 cursor-grab active:cursor-grabbing ${
+                  isOver ? "bg-blue-50 ring-1 ring-blue-300" : ""
+                } ${draggedKey === key ? "opacity-50" : ""}`}
+              >
+                <GripVertical className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                <button
+                  type="button"
+                  onClick={() => onToggleColumn(key)}
+                  className="flex-1 flex items-center justify-between text-left cursor-pointer"
+                >
+                  <span>{COLUMN_LABELS[key]}</span>
+                  <span
+                    className={`w-4 h-4 rounded flex items-center justify-center border ${
+                      checked
+                        ? "bg-blue-600 border-blue-600 text-white"
+                        : "border-slate-300 bg-white"
+                    }`}
+                  >
+                    {checked && <Check className="w-3 h-3" />}
+                  </span>
+                </button>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  ) : null;
 
   return (
     <div ref={wrapRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium transition-colors ${
+        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
           open
             ? "bg-blue-50 border-blue-300 text-blue-700"
             : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
@@ -214,81 +365,7 @@ export const MetaColumnsMenu: React.FC<MetaColumnsMenuProps> = ({
         <span>Colunas ({activeCount})</span>
       </button>
 
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 mt-1.5 w-60 rounded-xl bg-white border border-slate-200 shadow-lg z-40 py-2"
-        >
-          <div className="px-3 pb-1.5 mb-1 border-b border-slate-100 flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Colunas (arraste p/ ordenar)
-            </span>
-            <button
-              type="button"
-              onClick={onResetDefaults}
-              className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 font-medium"
-            >
-              <RotateCcw className="w-3 h-3" />
-              Padrão
-            </button>
-          </div>
-
-          <div className="max-h-72 overflow-y-auto px-1.5 space-y-0.5">
-            {orderedKeys.map((key) => {
-              const checked = visibleColumns[key];
-              const isOver = dragOverKey === key && draggedKey !== key;
-              return (
-                <div
-                  key={key}
-                  draggable
-                  onDragStart={(e) => {
-                    setDraggedKey(key);
-                    e.dataTransfer.effectAllowed = "move";
-                    e.dataTransfer.setData("text/plain", key);
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = "move";
-                    if (dragOverKey !== key) setDragOverKey(key);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const src = (draggedKey || e.dataTransfer.getData("text/plain")) as MetaColumnKey;
-                    if (src && src !== key && onReorderColumns) onReorderColumns(src, key);
-                    setDraggedKey(null);
-                    setDragOverKey(null);
-                  }}
-                  onDragEnd={() => {
-                    setDraggedKey(null);
-                    setDragOverKey(null);
-                  }}
-                  className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-slate-50 cursor-grab active:cursor-grabbing ${
-                    isOver ? "bg-blue-50 ring-1 ring-blue-300" : ""
-                  } ${draggedKey === key ? "opacity-50" : ""}`}
-                >
-                  <GripVertical className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                  <button
-                    type="button"
-                    onClick={() => onToggleColumn(key)}
-                    className="flex-1 flex items-center justify-between text-left"
-                  >
-                    <span>{COLUMN_LABELS[key]}</span>
-                    <span
-                      className={`w-4 h-4 rounded flex items-center justify-center border ${
-                        checked
-                          ? "bg-blue-600 border-blue-600 text-white"
-                          : "border-slate-300 bg-white"
-                      }`}
-                    >
-                      {checked && <Check className="w-3 h-3" />}
-                    </span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      {menuContent && createPortal(menuContent, document.body)}
     </div>
   );
 };

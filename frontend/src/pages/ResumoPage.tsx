@@ -310,29 +310,29 @@ export const ResumoPage: React.FC = () => {
 
           {/* Abas para separar Indicadores vs. Gráfico de Evolução Diária */}
           <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
-            <div className="flex border-b border-slate-200">
+            <div className="flex overflow-x-auto border-b border-slate-200">
               <button
                 type="button"
                 onClick={() => setActiveTab("overview")}
-                className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
+                className={`flex items-center gap-2 px-4 sm:px-5 py-3 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === "overview"
                     ? "border-blue-600 text-blue-600 bg-blue-50/30"
                     : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
-                <LayoutDashboard className="w-4 h-4" />
+                <LayoutDashboard className="w-4 h-4 shrink-0" />
                 <span>Indicadores &amp; Produtos</span>
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("order_bumps")}
-                className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
+                className={`flex items-center gap-2 px-4 sm:px-5 py-3 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === "order_bumps"
                     ? "border-blue-600 text-blue-600 bg-blue-50/30"
                     : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
-                <Sparkles className="w-4 h-4" />
+                <Sparkles className="w-4 h-4 shrink-0" />
                 <span>Order Bumps</span>
                 {(kpis?.order_bump_count ?? 0) > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700">
@@ -343,13 +343,13 @@ export const ResumoPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab("organic")}
-                className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+                className={`flex items-center gap-2 px-4 sm:px-5 py-3 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === "organic"
                     ? "border-emerald-600 text-emerald-700 bg-emerald-50/40"
                     : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
-                <Sprout className="w-4 h-4" />
+                <Sprout className="w-4 h-4 shrink-0" />
                 <span>Orgânico</span>
                 {(summary?.organic_summary?.main_sales_count ?? 0) > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">
@@ -360,13 +360,13 @@ export const ResumoPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab("evolution")}
-                className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
+                className={`flex items-center gap-2 px-4 sm:px-5 py-3 text-xs sm:text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === "evolution"
                     ? "border-blue-600 text-blue-600 bg-blue-50/30"
                     : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
-                <TrendingUp className="w-4 h-4" />
+                <TrendingUp className="w-4 h-4 shrink-0" />
                 <span>Evolução Diária</span>
               </button>
             </div>
