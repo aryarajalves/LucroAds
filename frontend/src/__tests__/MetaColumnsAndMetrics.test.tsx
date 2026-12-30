@@ -235,4 +235,153 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
     fireEvent.click(btn);
     expect(onToggleOnlyWithSales).toHaveBeenCalledTimes(1);
   });
+
+  it("inicia recolhido com botão Mais informações, exibe contador de filtros ativos e expande/recolhe ao clicar", () => {
+    localStorage.removeItem("lucroads_meta_more_info_open_v1");
+    render(
+      <MetaFiltersBar
+        showCategoryControls
+        lastSyncAt="2026-12-30T15:56:00-03:00"
+        syncDays="7"
+        syncing={false}
+        search=""
+        statusFilter="ACTIVE"
+        categoryFilter="sales"
+        includeHidden={false}
+        onlyWithSales={false}
+        preset="last_30d"
+        adAccountId=""
+        productId=""
+        accountOptions={[{ value: "", label: "Qualquer" }]}
+        productOptions={[{ value: "", label: "Qualquer" }]}
+        onSyncDaysChange={vi.fn()}
+        onSync={vi.fn()}
+        onSearchChange={vi.fn()}
+        onStatusChange={vi.fn()}
+        onCategoryChange={vi.fn()}
+        onToggleIncludeHidden={vi.fn()}
+        onToggleOnlyWithSales={vi.fn()}
+        onPresetChange={vi.fn()}
+        onAdAccountChange={vi.fn()}
+        onProductChange={vi.fn()}
+        visibleColumns={DEFAULT_META_COLUMNS}
+        columnOrder={DEFAULT_META_COLUMN_ORDER}
+        onToggleColumn={vi.fn()}
+        onReorderColumns={vi.fn()}
+        onResetColumns={vi.fn()}
+      />
+    );
+
+    // Começa recolhido (clean): filtros avançados não aparecem no DOM
+    expect(screen.queryByPlaceholderText("Filtrar por nome")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Mostrar ocultas/i)).not.toBeInTheDocument();
+
+    // Botão Mais informações mostra badge com 2 filtros ativos (statusFilter=ACTIVE + categoryFilter=sales)
+    const moreBtn = screen.getByRole("button", { name: /Mais informações/i });
+    expect(moreBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByLabelText("2 filtros ativos")).toHaveTextContent("2");
+
+    // Ao clicar, abre a gaveta com os filtros avançados
+    fireEvent.click(moreBtn);
+    expect(moreBtn).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByPlaceholderText("Filtrar por nome")).toBeInTheDocument();
+    expect(screen.getByText(/Mostrar ocultas/i)).toBeInTheDocument();
+    expect(screen.getByText(/Última sincronização:/i)).toBeInTheDocument();
+    expect(localStorage.getItem("lucroads_meta_more_info_open_v1")).toBe("true");
+
+    // Ao clicar novamente, recolhe os filtros
+    fireEvent.click(moreBtn);
+    expect(moreBtn).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByPlaceholderText("Filtrar por nome")).not.toBeInTheDocument();
+    expect(localStorage.getItem("lucroads_meta_more_info_open_v1")).toBe("false");
+  });
+
+  it("exibe campos De/Até somente quando o período Personalizado está ativo", () => {
+    const onStartDateChange = vi.fn();
+    const onEndDateChange = vi.fn();
+    const { rerender } = render(
+      <MetaFiltersBar
+        showCategoryControls
+        lastSyncAt={null}
+        syncDays="7"
+        syncing={false}
+        search=""
+        statusFilter="ALL"
+        categoryFilter="ALL"
+        includeHidden={false}
+        onlyWithSales={false}
+        preset="last_30d"
+        startDate="2026-12-10"
+        endDate="2026-12-20"
+        adAccountId=""
+        productId=""
+        accountOptions={[{ value: "", label: "Qualquer" }]}
+        productOptions={[{ value: "", label: "Qualquer" }]}
+        onSyncDaysChange={vi.fn()}
+        onSync={vi.fn()}
+        onSearchChange={vi.fn()}
+        onStatusChange={vi.fn()}
+        onCategoryChange={vi.fn()}
+        onToggleIncludeHidden={vi.fn()}
+        onToggleOnlyWithSales={vi.fn()}
+        onPresetChange={vi.fn()}
+        onStartDateChange={onStartDateChange}
+        onEndDateChange={onEndDateChange}
+        onAdAccountChange={vi.fn()}
+        onProductChange={vi.fn()}
+        visibleColumns={DEFAULT_META_COLUMNS}
+        columnOrder={DEFAULT_META_COLUMN_ORDER}
+        onToggleColumn={vi.fn()}
+        onReorderColumns={vi.fn()}
+        onResetColumns={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByLabelText("Data inicial")).not.toBeInTheDocument();
+
+    rerender(
+      <MetaFiltersBar
+        showCategoryControls
+        lastSyncAt={null}
+        syncDays="7"
+        syncing={false}
+        search=""
+        statusFilter="ALL"
+        categoryFilter="ALL"
+        includeHidden={false}
+        onlyWithSales={false}
+        preset="custom"
+        startDate="2026-12-10"
+        endDate="2026-12-20"
+        adAccountId=""
+        productId=""
+        accountOptions={[{ value: "", label: "Qualquer" }]}
+        productOptions={[{ value: "", label: "Qualquer" }]}
+        onSyncDaysChange={vi.fn()}
+        onSync={vi.fn()}
+        onSearchChange={vi.fn()}
+        onStatusChange={vi.fn()}
+        onCategoryChange={vi.fn()}
+        onToggleIncludeHidden={vi.fn()}
+        onToggleOnlyWithSales={vi.fn()}
+        onPresetChange={vi.fn()}
+        onStartDateChange={onStartDateChange}
+        onEndDateChange={onEndDateChange}
+        onAdAccountChange={vi.fn()}
+        onProductChange={vi.fn()}
+        visibleColumns={DEFAULT_META_COLUMNS}
+        columnOrder={DEFAULT_META_COLUMN_ORDER}
+        onToggleColumn={vi.fn()}
+        onReorderColumns={vi.fn()}
+        onResetColumns={vi.fn()}
+      />
+    );
+
+    const startInput = screen.getByLabelText("Data inicial");
+    const endInput = screen.getByLabelText("Data final");
+    fireEvent.change(startInput, { target: { value: "2026-12-01" } });
+    fireEvent.change(endInput, { target: { value: "2026-12-15" } });
+    expect(onStartDateChange).toHaveBeenCalledWith("2026-12-01");
+    expect(onEndDateChange).toHaveBeenCalledWith("2026-12-15");
+  });
 });

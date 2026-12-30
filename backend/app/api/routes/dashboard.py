@@ -8,7 +8,11 @@ from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models import AdAccount, AdCampaign, IntegrationConfig, Order, Product, User
 from app.schemas.schemas import MetaCampaignLocalUpdateRequest, MetaEntityUpdateRequest
-from app.services.analytics import get_dashboard_summary, list_meta_level_paginated
+from app.services.analytics import (
+    get_dashboard_summary,
+    list_meta_level_paginated,
+    list_organic_orders_paginated,
+)
 from app.services.meta_sync import MetaAdsSyncService
 
 router = APIRouter(tags=["Dashboard e Meta"])
@@ -24,6 +28,7 @@ def dashboard_summary(
     platform: Optional[str] = Query(default=None),
     product_id: Optional[int] = Query(default=None),
     include_non_sales: bool = Query(default=False),
+    origin_type: Literal["all", "paid", "organic"] = Query(default="all"),
     db: Session = Depends(get_db),
     _user: User = Depends(get_current_user),
 ) -> Dict[str, Any]:
@@ -37,6 +42,31 @@ def dashboard_summary(
         platform=platform,
         product_id=product_id,
         include_non_sales=include_non_sales,
+        origin_type=origin_type,
+    )
+
+
+@router.get("/dashboard/organic-orders")
+def dashboard_organic_orders(
+    preset: str = Query(default="today"),
+    start_date: Optional[date] = Query(default=None),
+    end_date: Optional[date] = Query(default=None),
+    product_id: Optional[int] = Query(default=None),
+    search: Optional[str] = Query(default=None, max_length=255),
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+) -> Dict[str, Any]:
+    return list_organic_orders_paginated(
+        db=db,
+        preset=preset,
+        start_date=start_date,
+        end_date=end_date,
+        product_id=product_id,
+        search=search,
+        page=page,
+        limit=limit,
     )
 
 

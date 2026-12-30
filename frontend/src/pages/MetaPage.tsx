@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { FolderKanban, Layers, LayoutGrid, Smartphone } from "lucide-react";
+import { FolderKanban, Layers, LayoutGrid, Smartphone, Sprout } from "lucide-react";
 
 import { apiRequest } from "../lib/api";
 import {
@@ -9,22 +9,26 @@ import {
   MetaRow,
   PageKey,
 } from "../types/api";
+import { getDefaultCustomRange } from "../components/CustomDateRangeInputs";
 import { MetaAdPreviewModal } from "../components/MetaAdPreviewModal";
 import { MetaBudgetModal } from "../components/MetaBudgetModal";
 import { MetaDataTable, MetaSortKey } from "../components/MetaDataTable";
 import { MetaDrillBreadcrumb } from "../components/MetaDrillBreadcrumb";
 import { MetaFiltersBar } from "../components/MetaFiltersBar";
 import { MetaSyncProgressModal } from "../components/MetaSyncProgressModal";
+import { OrganicSalesPanel } from "../components/OrganicSalesPanel";
 import { useToast } from "../components/ToastProvider";
 import { DEFAULT_AUTO_REFRESH_MS, useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useMetaColumns } from "../hooks/useMetaColumns";
+
+type MetaTabKey = MetaLevel | "organic";
 
 interface MetaPageProps {
   onNavigate: (page: PageKey) => void;
 }
 
 const TABS: {
-  key: MetaLevel;
+  key: MetaTabKey;
   label: string;
   plural: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -33,6 +37,7 @@ const TABS: {
   { key: "campaigns", label: "Campanhas", plural: "CAMPANHAS", icon: FolderKanban },
   { key: "adsets", label: "Conjuntos", plural: "CONJUNTOS", icon: LayoutGrid },
   { key: "ads", label: "Anúncios", plural: "ANÚNCIOS", icon: Smartphone },
+  { key: "organic", label: "Orgânico", plural: "ORGÂNICO", icon: Sprout },
 ];
 
 const CATEGORY_CYCLE: ("sales" | "leads" | "content")[] = ["sales", "content", "leads"];
@@ -44,16 +49,16 @@ const CATEGORY_LABEL: Record<string, string> = {
 
 const META_LEVEL_KEY = "utmfy_meta_level";
 
-function getSavedMetaLevel(): MetaLevel {
-  const v = localStorage.getItem(META_LEVEL_KEY) as MetaLevel | null;
-  return v && ["accounts", "campaigns", "adsets", "ads"].includes(v) ? v : "campaigns";
+function getSavedMetaLevel(): MetaTabKey {
+  const v = localStorage.getItem(META_LEVEL_KEY) as MetaTabKey | null;
+  return v && ["accounts", "campaigns", "adsets", "ads", "organic"].includes(v) ? v : "campaigns";
 }
 
 export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
   const { showToast } = useToast();
-  const [level, setLevelState] = useState<MetaLevel>(getSavedMetaLevel);
+  const [level, setLevelState] = useState<MetaTabKey>(getSavedMetaLevel);
 
-  const setLevel = (next: MetaLevel) => {
+  const setLevel = (next: MetaTabKey) => {
     setLevelState(next);
     if (!window.location.search.includes("__ui_audit=1")) {
       localStorage.setItem(META_LEVEL_KEY, next);
@@ -66,6 +71,9 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
   const [includeHidden, setIncludeHidden] = useState(false);
   const [onlyWithSales, setOnlyWithSales] = useState(false);
   const [preset, setPreset] = useState("last_30d");
+  const defaultRange = getDefaultCustomRange();
+  const [startDate, setStartDate] = useState(defaultRange.startDate);
+  const [endDate, setEndDate] = useState(defaultRange.endDate);
   const [adAccountId, setAdAccountId] = useState("");
   const [productId, setProductId] = useState("");
   const [sortBy, setSortBy] = useState<MetaSortKey>("spend");
@@ -99,6 +107,13 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
 
   const loadTable = useCallback(
     (silent = false) => {
+      if (level === "organic") {
+        setLoading(false);
+        return Promise.resolve();
+      }
+      if (preset === "custom" && (!startDate || !endDate)) {
+        return Promise.resolve();
+      }
       if (!silent) setLoading(true);
       const params = new URLSearchParams({
         preset,
@@ -109,6 +124,10 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
         include_hidden: String(includeHidden),
         only_with_sales: String(onlyWithSales),
       });
+      if (preset === "custom" && startDate && endDate) {
+        params.set("start_date", startDate);
+        params.set("end_date", endDate);
+      }
       if (search.trim()) params.set("search", search.trim());
       if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (categoryFilter !== "ALL") params.set("category", categoryFilter);
@@ -130,7 +149,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
           if (!silent) setLoading(false);
         });
     },
-    [level, preset, page, sortBy, sortDir, includeHidden, onlyWithSales, search, statusFilter, categoryFilter, adAccountId, productId, drillCampaign, drillAdSet, showToast]
+    [level, preset, startDate, endDate, page, sortBy, sortDir, includeHidden, onlyWithSales, search, statusFilter, categoryFilter, adAccountId, productId, drillCampaign, drillAdSet, showToast]
   );
 
   useEffect(() => { loadFilters(); }, [loadFilters]);
@@ -145,10 +164,10 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
     !syncing && !budgetTarget && !previewAd
   );
 
-  const handleTabChange = (next: MetaLevel) => {
+  const handleTabChange = (next: MetaTabKey) => {
     setLevel(next);
     setPage(1);
-    if (next === "accounts" || next === "campaigns") {
+    if (next === "accounts" || next === "campaigns" || next === "organic") {
       setDrillCampaign(null);
       setDrillAdSet(null);
     } else if (next === "adsets") {
@@ -315,18 +334,22 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
       )}
 
       <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
-        <div className="grid grid-cols-4 border-b border-slate-200">
+        <div className="grid grid-cols-5 border-b border-slate-200">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const active = level === tab.key;
+            const activeCls =
+              tab.key === "organic"
+                ? "border-emerald-600 text-emerald-700 bg-emerald-50/40"
+                : "border-blue-600 text-blue-600 bg-blue-50/30";
             return (
               <button
                 key={tab.key}
                 type="button"
                 onClick={() => handleTabChange(tab.key)}
-                className={`flex items-center justify-center gap-2 py-3.5 text-sm font-medium border-b-2 transition-colors ${
+                className={`flex items-center justify-center gap-2 py-3.5 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
                   active
-                    ? "border-blue-600 text-blue-600 bg-blue-50/30"
+                    ? activeCls
                     : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
@@ -338,7 +361,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
         </div>
 
         <MetaFiltersBar
-          showCategoryControls={level !== "accounts"}
+          showCategoryControls={level !== "accounts" && level !== "organic"}
           lastSyncAt={filtersData?.meta_last_sync_at ?? null}
           syncDays={syncDays}
           syncing={syncing}
@@ -348,6 +371,8 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
           includeHidden={includeHidden}
           onlyWithSales={onlyWithSales}
           preset={preset}
+          startDate={startDate}
+          endDate={endDate}
           adAccountId={adAccountId}
           productId={productId}
           accountOptions={accountOptions}
@@ -378,6 +403,14 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
             setPreset(v);
             setPage(1);
           }}
+          onStartDateChange={(v) => {
+            setStartDate(v);
+            setPage(1);
+          }}
+          onEndDateChange={(v) => {
+            setEndDate(v);
+            setPage(1);
+          }}
           onAdAccountChange={(v) => {
             setAdAccountId(v);
             setPage(1);
@@ -393,43 +426,55 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
           onResetColumns={handleResetColumns}
         />
 
-        <MetaDrillBreadcrumb
-          level={level}
-          drillCampaign={drillCampaign}
-          drillAdSet={drillAdSet}
-          onClearCampaign={() => {
-            setDrillCampaign(null);
-            setDrillAdSet(null);
-            setPage(1);
-          }}
-          onClearAdSet={() => {
-            setDrillAdSet(null);
-            setPage(1);
-          }}
-        />
+        {level === "organic" ? (
+          <OrganicSalesPanel
+            preset={preset}
+            startDate={startDate}
+            endDate={endDate}
+            productId={productId}
+            search={search}
+          />
+        ) : (
+          <>
+            <MetaDrillBreadcrumb
+              level={level}
+              drillCampaign={drillCampaign}
+              drillAdSet={drillAdSet}
+              onClearCampaign={() => {
+                setDrillCampaign(null);
+                setDrillAdSet(null);
+                setPage(1);
+              }}
+              onClearAdSet={() => {
+                setDrillAdSet(null);
+                setPage(1);
+              }}
+            />
 
-        <MetaDataTable
-          level={level}
-          tabLabel={currentTab.label}
-          tabPlural={currentTab.plural}
-          tableData={tableData}
-          loading={loading}
-          page={page}
-          sortBy={sortBy}
-          sortDir={sortDir}
-          togglingId={togglingId}
-          visibleColumns={visibleColumns}
-          columnOrder={columnOrder}
-          onReorderColumns={handleReorderColumns}
-          onSort={handleSort}
-          onDrillDown={handleDrillDown}
-          onToggleStatus={handleToggleStatus}
-          onEditBudget={setBudgetTarget}
-          onCycleCategory={handleCycleCategory}
-          onToggleHidden={handleToggleHidden}
-          onPreviewAd={setPreviewAd}
-          onPageChange={setPage}
-        />
+            <MetaDataTable
+              level={level}
+              tabLabel={currentTab.label}
+              tabPlural={currentTab.plural}
+              tableData={tableData}
+              loading={loading}
+              page={page}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              togglingId={togglingId}
+              visibleColumns={visibleColumns}
+              columnOrder={columnOrder}
+              onReorderColumns={handleReorderColumns}
+              onSort={handleSort}
+              onDrillDown={handleDrillDown}
+              onToggleStatus={handleToggleStatus}
+              onEditBudget={setBudgetTarget}
+              onCycleCategory={handleCycleCategory}
+              onToggleHidden={handleToggleHidden}
+              onPreviewAd={setPreviewAd}
+              onPageChange={setPage}
+            />
+          </>
+        )}
       </div>
 
       <MetaSyncProgressModal isOpen={syncing} />

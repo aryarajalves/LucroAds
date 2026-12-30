@@ -71,6 +71,49 @@ export interface DashboardSummary {
   }[];
   excluded_spend_cents?: number;
   include_non_sales?: boolean;
+  origin_type?: TrafficOriginFilter;
+  organic_summary?: OrganicSummary;
+}
+
+export type TrafficOriginFilter = "all" | "paid" | "organic";
+
+export interface OrganicSummary {
+  main_sales_count: number;
+  order_bump_count: number;
+  net_revenue_cents: number;
+  gross_revenue_cents: number;
+  share_of_total_percent: number;
+}
+
+export interface OrganicSourceRow {
+  source_label: string;
+  main_sales_count: number;
+  order_bump_count: number;
+  net_revenue_cents: number;
+}
+
+export interface OrganicOrderRow {
+  id: number;
+  external_transaction_id: string;
+  product_name: string;
+  buyer_name: string | null;
+  is_order_bump: boolean;
+  source_label: string;
+  gross_amount_cents: number;
+  net_amount_cents: number;
+  ordered_at: string | null;
+}
+
+export interface OrganicOrdersResponse extends PaginatedResponse<OrganicOrderRow> {
+  period: { preset: string; start_date: string; end_date: string };
+  summary: {
+    total_orders: number;
+    main_sales_count: number;
+    order_bump_count: number;
+    net_revenue_cents: number;
+    gross_revenue_cents: number;
+  };
+  by_source: OrganicSourceRow[];
 }
 
 export interface DashboardFiltersData {

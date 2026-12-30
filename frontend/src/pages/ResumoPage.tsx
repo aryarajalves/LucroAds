@@ -1,21 +1,31 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Info, LayoutDashboard, Loader2, Sparkles, TrendingUp } from "lucide-react";
+import { Info, LayoutDashboard, Loader2, Sparkles, Sprout, TrendingUp } from "lucide-react";
 
 import { apiRequest, formatBRL } from "../lib/api";
-import { DashboardFiltersData, DashboardSummary } from "../types/api";
+import { DashboardFiltersData, DashboardSummary, TrafficOriginFilter } from "../types/api";
 import { DailyEvolutionChart } from "../components/DailyEvolutionChart";
+import { CustomDateRangeInputs, getDefaultCustomRange } from "../components/CustomDateRangeInputs";
+import { OrganicSalesPanel } from "../components/OrganicSalesPanel";
 import { ResumoOrderBumpsTab } from "../components/ResumoOrderBumpsTab";
 import { SearchableSelect } from "../components/SearchableSelect";
 import { useToast } from "../components/ToastProvider";
 import { DEFAULT_AUTO_REFRESH_MS, useAutoRefresh } from "../hooks/useAutoRefresh";
 
-type ResumoTab = "overview" | "order_bumps" | "evolution";
+type ResumoTab = "overview" | "order_bumps" | "organic" | "evolution";
 
 const RESUMO_TAB_KEY = "utmfy_resumo_tab";
 
+const ORIGIN_OPTIONS: { value: TrafficOriginFilter; label: string }[] = [
+  { value: "all", label: "Todos" },
+  { value: "paid", label: "Tráfego Pago" },
+  { value: "organic", label: "Orgânico" },
+];
+
 function getSavedResumoTab(): ResumoTab {
   const v = localStorage.getItem(RESUMO_TAB_KEY) as ResumoTab | null;
-  return v && (v === "overview" || v === "order_bumps" || v === "evolution") ? v : "overview";
+  return v && (v === "overview" || v === "order_bumps" || v === "organic" || v === "evolution")
+    ? v
+    : "overview";
 }
 
 const PERIOD_OPTIONS = [
@@ -26,6 +36,7 @@ const PERIOD_OPTIONS = [
   { value: "this_month", label: "Mês atual" },
   { value: "last_month", label: "Mês passado" },
   { value: "all_time", label: "Todo o período" },
+  { value: "custom", label: "Personalizado" },
 ];
 
 interface KpiCardProps {
@@ -62,6 +73,9 @@ export const ResumoPage: React.FC = () => {
   const { showToast } = useToast();
   const [activeTab, setActiveTabState] = useState<ResumoTab>(getSavedResumoTab);
   const [preset, setPreset] = useState("today");
+  const defaultRange = getDefaultCustomRange();
+  const [startDate, setStartDate] = useState(defaultRange.startDate);
+  const [endDate, setEndDate] = useState(defaultRange.endDate);
 
   const setActiveTab = (tab: ResumoTab) => {
     setActiveTabState(tab);
@@ -74,6 +88,7 @@ export const ResumoPage: React.FC = () => {
   const [platform, setPlatform] = useState("");
   const [productId, setProductId] = useState("");
   const [includeNonSales, setIncludeNonSales] = useState(false);
+  const [originType, setOriginType] = useState<TrafficOriginFilter>("all");
 
   const [filtersData, setFiltersData] = useState<DashboardFiltersData | null>(null);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -87,8 +102,17 @@ export const ResumoPage: React.FC = () => {
 
   const loadSummary = useCallback(
     (silent = false) => {
+      if (preset === "custom" && (!startDate || !endDate)) return Promise.resolve();
       if (!silent) setLoading(true);
-      const params = new URLSearchParams({ preset, include_non_sales: String(includeNonSales) });
+      const params = new URLSearchParams({
+        preset,
+        include_non_sales: String(includeNonSales),
+        origin_type: originType,
+      });
+      if (preset === "custom" && startDate && endDate) {
+        params.set("start_date", startDate);
+        params.set("end_date", endDate);
+      }
       if (adAccountId) params.set("ad_account_id", adAccountId);
       if (trafficSource) params.set("traffic_source", trafficSource);
       if (platform) params.set("platform", platform);
@@ -105,7 +129,7 @@ export const ResumoPage: React.FC = () => {
           if (!silent) setLoading(false);
         });
     },
-    [preset, adAccountId, trafficSource, platform, productId, includeNonSales, showToast]
+    [preset, startDate, endDate, adAccountId, trafficSource, platform, productId, includeNonSales, originType, showToast]
   );
 
   useEffect(() => {
@@ -176,27 +200,66 @@ export const ResumoPage: React.FC = () => {
           />
         </div>
 
+        {preset === "custom" && (
+          <div className="mt-3">
+            <CustomDateRangeInputs
+              startDate={startDate}
+              endDate={endDate}
+              onStartDateChange={setStartDate}
+              onEndDateChange={setEndDate}
+            />
+          </div>
+        )}
+
         <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={includeNonSales}
-              onClick={() => setIncludeNonSales((prev) => !prev)}
-              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                includeNonSales ? "bg-blue-600" : "bg-slate-300"
-              }`}
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              role="group"
+              aria-label="Filtrar por origem das vendas"
+              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
             >
-              <span
-                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
-                  includeNonSales ? "translate-x-4" : "translate-x-1"
+              {ORIGIN_OPTIONS.map((opt) => {
+                const active = originType === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setOriginType(opt.value)}
+                    className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? opt.value === "organic"
+                          ? "bg-emerald-600 text-white shadow-sm"
+                          : "bg-blue-600 text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={includeNonSales}
+                onClick={() => setIncludeNonSales((prev) => !prev)}
+                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                  includeNonSales ? "bg-blue-600" : "bg-slate-300"
                 }`}
-              />
-            </button>
-            <span className="text-xs font-medium text-slate-700">
-              Incluir campanhas de conteúdo, leads e ocultas no cálculo
-            </span>
-          </label>
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${
+                    includeNonSales ? "translate-x-4" : "translate-x-1"
+                  }`}
+                />
+              </button>
+              <span className="text-xs font-medium text-slate-700">
+                Incluir campanhas de conteúdo, leads e ocultas no cálculo
+              </span>
+            </label>
+          </div>
 
           {!includeNonSales && (summary?.excluded_spend_cents ?? 0) > 0 && (
             <span className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1">
@@ -279,6 +342,23 @@ export const ResumoPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab("organic")}
+                className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors cursor-pointer ${
+                  activeTab === "organic"
+                    ? "border-emerald-600 text-emerald-700 bg-emerald-50/40"
+                    : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                <Sprout className="w-4 h-4" />
+                <span>Orgânico</span>
+                {(summary?.organic_summary?.main_sales_count ?? 0) > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">
+                    {summary?.organic_summary?.main_sales_count}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab("evolution")}
                 className={`flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 transition-colors ${
                   activeTab === "evolution"
@@ -296,6 +376,16 @@ export const ResumoPage: React.FC = () => {
             <DailyEvolutionChart series={summary?.daily_series ?? []} />
           ) : activeTab === "order_bumps" ? (
             <ResumoOrderBumpsTab summary={summary} />
+          ) : activeTab === "organic" ? (
+            <div className="bg-white rounded-xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+              <OrganicSalesPanel
+                preset={preset}
+                startDate={startDate}
+                endDate={endDate}
+                productId={productId}
+                shareOfTotalPercent={summary?.organic_summary?.share_of_total_percent}
+              />
+            </div>
           ) : (
             <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
             <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col">
