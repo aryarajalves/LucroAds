@@ -9,6 +9,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes import (
+    ad_spy,
+    ad_spy_blacklist,
     auth,
     automations,
     backups,
@@ -178,3 +180,5 @@ app.include_router(backups.router, prefix="/api")
 app.include_router(system_audit.router, prefix="/api")
 app.include_router(mcp.router, prefix="/api")
 app.include_router(automations.router, prefix="/api")
+app.include_router(ad_spy.router, prefix="/api")
+app.include_router(ad_spy_blacklist.router, prefix="/api")

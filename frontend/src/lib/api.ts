@@ -48,10 +48,27 @@ export async function apiRequest<T>(
   }
 
   if (!res.ok) {
-    const detail =
-      data && typeof data === "object" && "detail" in data
-        ? String((data as { detail: unknown }).detail)
-        : `Erro na requisição (${res.status})`;
+    let detail = `Erro na requisição (${res.status})`;
+    if (data && typeof data === "object" && "detail" in data) {
+      const rawDetail = (data as { detail: unknown }).detail;
+      if (typeof rawDetail === "string") {
+        detail = rawDetail;
+      } else if (Array.isArray(rawDetail)) {
+        detail = rawDetail
+          .map((item) => {
+            if (item && typeof item === "object" && "msg" in item) {
+              const loc = Array.isArray((item as { loc?: unknown[] }).loc)
+                ? (item as { loc: unknown[] }).loc.slice(1).join(".")
+                : "";
+              return loc ? `${loc}: ${String((item as { msg: unknown }).msg)}` : String((item as { msg: unknown }).msg);
+            }
+            return String(item);
+          })
+          .join(" | ");
+      } else if (rawDetail != null) {
+        detail = String(rawDetail);
+      }
+    }
     if (res.status === 401 && path !== "/api/auth/login") {
       setStoredToken(null);
       window.dispatchEvent(new Event("utmfy:unauthorized"));

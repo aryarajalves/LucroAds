@@ -1,7 +1,8 @@
-fastapi==0.115.6              # Framework web assíncrono para API REST
+fastapi==0.170.9              # Framework web assíncrono para API REST (inclui correções Starlette)
+starlette>=1.6.0               # Engine ASGI subjacente ao FastAPI (proteção contra CVEs PYSEC-2026-*)
 uvicorn[standard]==0.34.0       # Servidor ASGI para executar o FastAPI
 sqlalchemy==2.0.36              # ORM e consultas parametrizadas ao PostgreSQL/SQLite
-psycopg[binary]==3.2.3          # Driver PostgreSQL moderno para SQLAlchemy 2
+psycopg[binary]==3.2.10         # Driver PostgreSQL moderno para SQLAlchemy 2 (compatível Python 3.12-3.14)
 pydantic==2.10.4                # Validação estrita de schemas de entrada e saída
 pydantic-settings==2.7.0        # Carregamento tipado de variáveis de ambiente
 email-validator==2.2.0          # Validação de endereços de e-mail nos schemas Pydantic

@@ -4,6 +4,7 @@ import {
   Facebook,
   LayoutDashboard,
   LogOut,
+  Radar,
   Server,
   Settings,
   Users,
@@ -41,6 +42,7 @@ const NAV_CATEGORIES: NavCategory[] = [
     items: [
       { key: "resumo", label: "Resumo", icon: LayoutDashboard },
       { key: "meta", label: "Meta", icon: Facebook },
+      { key: "espiao", label: "Espião", icon: Radar },
     ],
   },
   {

@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     b2_backup_prefix: str = "utmfy/backups/"
     backup_local_dir: str = "/app/backups_local"
 
+    openai_api_key: str = ""
+
     model_config = SettingsConfigDict(
         env_file=os.getenv("ENV_FILE", ".env"),
         env_file_encoding="utf-8",

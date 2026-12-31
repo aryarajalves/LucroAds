@@ -57,7 +57,7 @@ def test_mcp_token_lifecycle_scopes_expiry_and_jsonrpc_protocol():
     )
     assert r_info.status_code == 200
     assert r_info.json()["mcp_url"] == "https://lucroads.app/api/mcp"
-    assert len(r_info.json()["scopes"]) == 4
+    assert len(r_info.json()["scopes"]) == 6
 
     # 3. Cria token com escopo restrito (apenas read_summary) e validade 30 dias
     r_create = client.post(

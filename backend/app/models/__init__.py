@@ -1,4 +1,11 @@
 from app.models.ad_entities import AdAccount, AdCampaign, AdCreative, AdMetricDaily, AdSet
+from app.models.ad_spy import (
+    SpyBlockedAdvertiser,
+    SpyCollection,
+    SpyCompetitor,
+    SpyProviderSetting,
+    SpySavedAd,
+)
 from app.models.audit import SystemHealthAudit
 from app.models.automation import AdAutomationLog, AdAutomationRule
 from app.models.backup import BackupRecord, BackupSetting
@@ -29,4 +36,9 @@ __all__ = [
     "McpToken",
     "AdAutomationRule",
     "AdAutomationLog",
+    "SpyCollection",
+    "SpySavedAd",
+    "SpyProviderSetting",
+    "SpyCompetitor",
+    "SpyBlockedAdvertiser",
 ]

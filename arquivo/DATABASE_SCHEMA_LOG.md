@@ -55,3 +55,39 @@
   - `video_thruplay` (`BIGINT NOT NULL DEFAULT 0` / SQLite `INTEGER NOT NULL DEFAULT 0`) — ThruPlay (`video_thruplay_watched_actions`) para cálculo de **Hold Rate**
 - **Auto-migração no startup:** incluídas em `REQUIRED_COLUMNS["ad_metrics_daily"]` em `backend/app/db/migrations.py` (PostgreSQL e SQLite).
 - **Script rastreável:** `backend/scripts/2026_12_31_add_video_retention_columns.py`
+
+### 2026-12-31 — Módulo Espião de Anúncios (Etapa 1 — Coleção & Storage B2)
+- **Tabelas criadas:** `spy_collections`, `spy_saved_ads`, `spy_provider_settings`
+- **Índices adicionados:** `ix_spy_saved_ads_collection_id`, `ix_spy_saved_ads_scale_status`, `ix_spy_saved_ads_funnel_type`, `ix_spy_saved_ads_created_at`
+- **Auto-migração no startup:** `backend/app/db/migrations.py` (`Base.metadata.create_all` + `CREATE INDEX IF NOT EXISTS`)
+- **Script rastreável:** `backend/scripts/2026_12_31_add_ad_spy_tables.py`
+
+### 2026-12-31 — Seleção de Modelo de IA (OpenAI Famílias 5/6 & Gemini)
+- **Tabela afetada:** `spy_provider_settings`
+- **Coluna adicionada:** `ai_model` (`VARCHAR(80) NOT NULL DEFAULT 'gpt-5-mini'`)
+- **Auto-migração no startup:** `REQUIRED_COLUMNS["spy_provider_settings"]` em `backend/app/db/migrations.py`
+- **Script rastreável:** `backend/scripts/2026_12_31_add_spy_ai_model_column.py`
+
+### 2026-12-31 — Radar de Concorrentes do Espião (Etapa 4)
+- **Tabela criada:** `spy_competitors`
+- **Índices adicionados:** `ix_spy_competitors_is_active`, `ix_spy_competitors_created_at`
+- **Auto-migração no startup:** `backend/app/db/migrations.py` (`Base.metadata.create_all` + `CREATE INDEX IF NOT EXISTS`)
+- **Script rastreável:** `backend/scripts/2026_12_31_add_spy_competitors_table.py`
+
+### 2026-12-31 — Capturador & Raio-X de Funil no Espião
+- **Tabela afetada:** `spy_saved_ads`
+- **Coluna adicionada:** `funnel_snapshot_json` (`JSON`)
+- **Auto-migração no startup:** `REQUIRED_COLUMNS["spy_saved_ads"]` em `backend/app/db/migrations.py`
+- **Script rastreável:** `backend/scripts/2026_12_31_add_spy_funnel_snapshot_column.py`
+
+### 2026-12-31 — Transcrição de Vídeo e Roteiro Completo no Espião
+- **Tabela afetada:** `spy_saved_ads`
+- **Coluna adicionada:** `transcript_json` (`JSON`)
+- **Auto-migração no startup:** `REQUIRED_COLUMNS["spy_saved_ads"]` em `backend/app/db/migrations.py` (PostgreSQL e SQLite)
+- **Script rastreável:** `backend/scripts/2026_12_31_add_spy_transcript_column.py`
+
+### 2026-12-31 — Blacklist de Anunciantes no Espião
+- **Tabela criada:** `spy_blocked_advertisers` (`id`, `page_name`, `normalized_name`, `page_id`, `reason`, `created_at`)
+- **Índices adicionados:** `ix_spy_blocked_advertisers_normalized_name` (unique), `ix_spy_blocked_advertisers_page_id`, `ix_spy_blocked_advertisers_created_at`
+- **Auto-migração no startup:** `Base.metadata.create_all` + `CREATE INDEX IF NOT EXISTS` em `backend/app/db/migrations.py` (PostgreSQL e SQLite)
+- **Script rastreável:** `backend/scripts/2026_12_31_add_spy_blacklist_table.py`

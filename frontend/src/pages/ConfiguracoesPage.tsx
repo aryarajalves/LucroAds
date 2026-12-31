@@ -1,13 +1,14 @@
 import React, { useState } from "react";
-import { Bot, ClipboardList, Link2, Percent, Zap } from "lucide-react";
+import { Bot, ClipboardList, Link2, Percent, Sparkles, Zap } from "lucide-react";
 
+import { AiSettingsTab } from "../components/AiSettingsTab";
 import { AutomationRulesTab } from "../components/AutomationRulesTab";
 import { McpConfigTab } from "../components/McpConfigTab";
 import { IntegrationsPage } from "./IntegrationsPage";
 import { TaxasPage } from "./TaxasPage";
 import { UtmsPage } from "./UtmsPage";
 
-type ConfigTab = "integracoes" | "utms" | "taxas" | "regras" | "mcp";
+type ConfigTab = "integracoes" | "utms" | "taxas" | "regras" | "ia" | "mcp";
 
 interface ConfiguracoesPageProps {
   userRole?: string;
@@ -23,6 +24,7 @@ const CONFIG_TABS: {
   { key: "utms", label: "UTMs", icon: ClipboardList },
   { key: "taxas", label: "Taxas e Impostos", icon: Percent },
   { key: "regras", label: "Regras Automáticas", icon: Zap, adminOnly: true },
+  { key: "ia", label: "IA & Modelos", icon: Sparkles, adminOnly: true },
   { key: "mcp", label: "MCP", icon: Bot, adminOnly: true },
 ];
 
@@ -30,8 +32,8 @@ const CONFIG_TAB_KEY = "utmfy_config_tab";
 
 function getSavedConfigTab(canSeeAdminTabs: boolean): ConfigTab {
   const v = localStorage.getItem(CONFIG_TAB_KEY) as ConfigTab | null;
-  if ((v === "mcp" || v === "regras") && !canSeeAdminTabs) return "integracoes";
-  return v && ["integracoes", "utms", "taxas", "regras", "mcp"].includes(v)
+  if ((v === "mcp" || v === "regras" || v === "ia") && !canSeeAdminTabs) return "integracoes";
+  return v && ["integracoes", "utms", "taxas", "regras", "ia", "mcp"].includes(v)
     ? v
     : "integracoes";
 }
@@ -83,6 +85,7 @@ export const ConfiguracoesPage: React.FC<ConfiguracoesPageProps> = ({
       {activeTab === "utms" && <UtmsPage />}
       {activeTab === "taxas" && <TaxasPage />}
       {activeTab === "regras" && canSeeAdminTabs && <AutomationRulesTab />}
+      {activeTab === "ia" && canSeeAdminTabs && <AiSettingsTab />}
       {activeTab === "mcp" && canSeeAdminTabs && <McpConfigTab />}
     </div>
   );

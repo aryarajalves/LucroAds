@@ -47,6 +47,13 @@ REQUIRED_COLUMNS: Dict[str, List[Tuple[str, str, str]]] = {
         ("video_3s_views", "BIGINT NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0"),
         ("video_thruplay", "BIGINT NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0"),
     ],
+    "spy_provider_settings": [
+        ("ai_model", "VARCHAR(80) NOT NULL DEFAULT 'gpt-5.4-mini'", "VARCHAR(80) NOT NULL DEFAULT 'gpt-5.4-mini'"),
+    ],
+    "spy_saved_ads": [
+        ("funnel_snapshot_json", "JSON", "JSON"),
+        ("transcript_json", "JSON", "JSON"),
+    ],
 }
 
 
@@ -176,6 +183,73 @@ def run_schema_migrations(engine: Engine) -> None:
                 text(
                     "CREATE INDEX IF NOT EXISTS ix_ad_automation_logs_rule_entity "
                     "ON ad_automation_logs (rule_id, entity_id, created_at)"
+                )
+            )
+
+        if inspector.has_table("spy_saved_ads"):
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_spy_saved_ads_collection_id "
+                    "ON spy_saved_ads (collection_id)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_spy_saved_ads_scale_status "
+                    "ON spy_saved_ads (scale_status)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_spy_saved_ads_funnel_type "
+                    "ON spy_saved_ads (funnel_type)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_spy_saved_ads_created_at "
+                    "ON spy_saved_ads (created_at)"
+                )
+            )
+            if dialect != "sqlite":
+                for col_name in ("original_media_url", "thumbnail_url", "destination_url"):
+                    conn.execute(
+                        text(
+                            f"ALTER TABLE spy_saved_ads ALTER COLUMN {col_name} TYPE TEXT"
+                        )
+                    )
+
+        if inspector.has_table("spy_competitors"):
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_spy_competitors_is_active "
+                    "ON spy_competitors (is_active)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_spy_competitors_created_at "
+                    "ON spy_competitors (created_at)"
+                )
+            )
+
+        if inspector.has_table("spy_blocked_advertisers"):
+            conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_spy_blocked_advertisers_normalized_name "
+                    "ON spy_blocked_advertisers (normalized_name)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_spy_blocked_advertisers_page_id "
+                    "ON spy_blocked_advertisers (page_id)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_spy_blocked_advertisers_created_at "
+                    "ON spy_blocked_advertisers (created_at)"
                 )
             )
 

@@ -12,18 +12,20 @@ import { MetaPage } from "./pages/MetaPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { ResumoPage } from "./pages/ResumoPage";
 import { ServidorLogsPage } from "./pages/ServidorLogsPage";
+import { SpyPage } from "./pages/SpyPage";
 import { UsuariosPage } from "./pages/UsuariosPage";
 
 const PAGE_TITLES: Record<PageKey, string> = {
   resumo: "Dashboard - Principal",
   meta: "Dashboard - Meta Ads",
+  espiao: "Espião de Anúncios",
   usuarios: "Gestão de Usuários",
   configuracoes: "Configurações",
   servidor: "Servidor & Logs",
 };
 
 const ACTIVE_PAGE_STORAGE_KEY = "utmfy_active_page";
-const VALID_PAGES: PageKey[] = ["resumo", "meta", "usuarios", "configuracoes", "servidor"];
+const VALID_PAGES: PageKey[] = ["resumo", "meta", "espiao", "usuarios", "configuracoes", "servidor"];
 
 function getInitialPage(): PageKey {
   const saved = localStorage.getItem(ACTIVE_PAGE_STORAGE_KEY) as PageKey | null;
@@ -134,6 +136,7 @@ const AppShell: React.FC = () => {
         <main className="flex-1 p-3 sm:p-5 lg:p-6 overflow-y-auto overflow-x-hidden">
           {activePage === "resumo" && <ResumoPage />}
           {activePage === "meta" && <MetaPage onNavigate={handleNavigate} />}
+          {activePage === "espiao" && <SpyPage userRole={user.role} />}
           {activePage === "usuarios" && <UsuariosPage />}
           {activePage === "configuracoes" && <ConfiguracoesPage userRole={user.role} />}
           {activePage === "servidor" && <ServidorLogsPage />}

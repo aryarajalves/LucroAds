@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -9,12 +9,13 @@ interface ConfirmModalProps {
   confirmLabel?: string;
   cancelLabel?: string;
   loading?: boolean;
+  variant?: "danger" | "primary";
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 /**
- * Pop-up obrigatório de confirmação de exclusão:
+ * Pop-up obrigatório de confirmação:
  * - Centralizado via createPortal com backdrop escuro
  * - NUNCA fecha ao clicar fora
  * - Fecha com ESC ou pelo único botão de Cancelar (sem X duplicado)
@@ -26,6 +27,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   confirmLabel = "Excluir",
   cancelLabel = "Cancelar",
   loading = false,
+  variant = "danger",
   onConfirm,
   onCancel,
 }) => {
@@ -42,17 +44,27 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
   if (!isOpen) return null;
 
+  const isPrimary = variant === "primary";
+
   return createPortal(
     <div
-      className="fixed inset-0 z-[9000] flex items-center justify-center bg-slate-900/60 backdrop-blur-[1px] p-4"
+      className="fixed inset-0 z-[9100] flex items-center justify-center bg-slate-900/60 backdrop-blur-[1px] p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
     >
       <div className="bg-white rounded-xl shadow-2xl border border-slate-200 max-w-md w-full p-6">
         <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-full bg-red-50 text-red-600 shrink-0">
-            <AlertTriangle className="w-5 h-5" />
+          <div
+            className={`p-2.5 rounded-full shrink-0 ${
+              isPrimary ? "bg-blue-50 text-blue-600" : "bg-red-50 text-red-600"
+            }`}
+          >
+            {isPrimary ? (
+              <RefreshCw className="w-5 h-5" />
+            ) : (
+              <AlertTriangle className="w-5 h-5" />
+            )}
           </div>
           <div className="flex-1">
             <h3 id="confirm-modal-title" className="text-base font-semibold text-slate-900">
@@ -75,7 +87,9 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
             type="button"
             disabled={loading}
             onClick={onConfirm}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-sm font-medium text-white disabled:opacity-60"
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white disabled:opacity-60 ${
+              isPrimary ? "bg-blue-600 hover:bg-blue-700" : "bg-red-600 hover:bg-red-700"
+            }`}
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
             {confirmLabel}

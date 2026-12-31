@@ -9,6 +9,11 @@ from sqlalchemy.orm import Session
 
 from app.core.timezone import get_business_tz, now_business
 from app.models import McpToken
+from app.services.ad_spy.funnel_map import (
+    get_spy_ad_details_for_mcp,
+    list_spy_ads_for_mcp,
+    save_funnel_map_to_ad,
+)
 from app.services.analytics import (
     get_dashboard_summary,
     list_meta_level_paginated,
@@ -38,6 +43,16 @@ MCP_SCOPE_DEFINITIONS: List[Dict[str, str]] = [
         "key": "write_meta",
         "label": "Escrita — Controlar Meta Ads",
         "description": "Ativar/pausar campanhas, conjuntos ou anúncios, editar orçamento e sincronizar Meta.",
+    },
+    {
+        "key": "read_spy",
+        "label": "Leitura — Espião de Anúncios",
+        "description": "Listar anúncios salvos na coleção, ler copy, transcrição e URL de funil para análise.",
+    },
+    {
+        "key": "write_spy",
+        "label": "Escrita — Salvar Mapa de Funil (Espião)",
+        "description": "Gravar a árvore de decisão / mapa mental completo do funil diretamente no LucroAds.",
     },
 ]
 
@@ -138,6 +153,52 @@ MCP_TOOLS: List[Dict[str, Any]] = [
             "properties": {
                 "days_back": {"type": "integer", "minimum": 1, "maximum": 90, "default": 7},
             },
+        },
+    },
+    {
+        "name": "list_spy_saved_ads",
+        "scope": "read_spy",
+        "description": "Lista anúncios salvos na Coleção do Espião (ID, anunciante, URL de destino, se tem transcrição ou mapa de funil).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "search": {"type": "string", "description": "Filtrar por nome do anunciante ou texto"},
+                "page": {"type": "integer", "minimum": 1, "default": 1},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+            },
+        },
+    },
+    {
+        "name": "get_spy_ad_details",
+        "scope": "read_spy",
+        "description": "Retorna dados completos de um anúncio salvo no Espião (copy, transcrição do vídeo, URL de destino e snapshot do funil).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ad_id": {"type": "integer", "description": "ID do anúncio salvo no Espião"},
+            },
+            "required": ["ad_id"],
+        },
+    },
+    {
+        "name": "save_spy_funnel_map",
+        "scope": "write_spy",
+        "description": "Salva o Raio-X / Mapa Mental completo do funil (árvore de decisão em nodes com parent_id, tipo, preço, gatilhos e dicas) em um anúncio do Espião.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "ad_id": {"type": "integer", "description": "ID do anúncio salvo no Espião"},
+                "apply_to_advertiser": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": "Se true, aplica o mesmo mapa a todos os criativos salvos do mesmo anunciante",
+                },
+                "funnel_map": {
+                    "type": "object",
+                    "description": "Objeto com title, summary, generated_by e nodes[] (id, parent_id, branch_label, type, title, url, price, summary, triggers[], objections[], modeling_tip)",
+                },
+            },
+            "required": ["ad_id", "funnel_map"],
         },
     },
 ]
@@ -346,5 +407,27 @@ async def execute_mcp_tool(
     if tool_name == "sync_meta_ads":
         days_back = max(1, min(int(args.get("days_back") or 7), 90))
         return await MetaAdsSyncService().sync_all(db=db, days_back=days_back)
+
+    if tool_name == "list_spy_saved_ads":
+        return list_spy_ads_for_mcp(
+            db=db,
+            search=str(args.get("search") or "") or None,
+            page=int(args.get("page") or 1),
+            limit=int(args.get("limit") or 20),
+        )
+
+    if tool_name == "get_spy_ad_details":
+        return get_spy_ad_details_for_mcp(db=db, ad_id=int(args["ad_id"]))
+
+    if tool_name == "save_spy_funnel_map":
+        raw_map = args.get("funnel_map")
+        if not isinstance(raw_map, dict):
+            raise ValueError("funnel_map deve ser um objeto JSON com title e nodes.")
+        return save_funnel_map_to_ad(
+            db=db,
+            ad_id=int(args["ad_id"]),
+            raw_map=raw_map,
+            apply_to_advertiser=bool(args.get("apply_to_advertiser", False)),
+        )
 
     raise KeyError(f"Ferramenta MCP não suportada: {tool_name}")

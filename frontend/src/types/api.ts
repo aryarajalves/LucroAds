@@ -1,4 +1,4 @@
-export type PageKey = "resumo" | "meta" | "usuarios" | "configuracoes" | "servidor";
+export type PageKey = "resumo" | "meta" | "espiao" | "usuarios" | "configuracoes" | "servidor";
 
 export interface User {
   id: number;

@@ -12,3 +12,15 @@ button,
 a {
   cursor: pointer;
 }
+
+/* Trava o scroll da página e do <main> sempre que qualquer pop-up/modal estiver aberto */
+html:has([role="dialog"][aria-modal="true"]),
+body:has([role="dialog"][aria-modal="true"]),
+body:has([role="dialog"][aria-modal="true"]) main {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+[role="dialog"][aria-modal="true"] {
+  overscroll-behavior: contain;
+}
