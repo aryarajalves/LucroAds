@@ -70,7 +70,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [includeHidden, setIncludeHidden] = useState(false);
   const [onlyWithSales, setOnlyWithSales] = useState(false);
-  const [preset, setPreset] = useState("last_30d");
+  const [preset, setPreset] = useState("today");
   const defaultRange = getDefaultCustomRange();
   const [startDate, setStartDate] = useState(defaultRange.startDate);
   const [endDate, setEndDate] = useState(defaultRange.endDate);
