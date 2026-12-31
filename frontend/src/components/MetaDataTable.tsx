@@ -1,7 +1,18 @@
 import React, { useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Eye, EyeOff, GripVertical, Loader2, PlayCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Eye,
+  EyeOff,
+  GripVertical,
+  Loader2,
+  PlayCircle,
+  Sparkles,
+} from "lucide-react";
 
-import { MetaLevel, MetaLevelResponse, MetaRow } from "../types/api";
+import { MetaLevel, MetaLevelResponse, MetaRow, MetaRuleAlert } from "../types/api";
 import { useDragScroll } from "../hooks/useDragScroll";
 import { MetaColumnKey, normalizeColumnOrder } from "./MetaColumnsMenu";
 import {
@@ -12,6 +23,42 @@ import {
 } from "./metaTableColumns";
 
 export type { MetaSortKey } from "./metaTableColumns";
+
+const RULE_ALERT_STYLE: Record<
+  string,
+  { priority: number; label: string; rowCls: string; badgeCls: string; icon: "scale" | "warn" }
+> = {
+  spend_no_sales: {
+    priority: 3,
+    label: "Stop-Loss",
+    rowCls: "bg-red-50/70 hover:bg-red-50 border-l-4 border-l-red-500",
+    badgeCls: "bg-red-100 text-red-700 border border-red-200",
+    icon: "warn",
+  },
+  cpa_above: {
+    priority: 2,
+    label: "CPA alto",
+    rowCls: "bg-amber-50/70 hover:bg-amber-50 border-l-4 border-l-amber-500",
+    badgeCls: "bg-amber-100 text-amber-800 border border-amber-200",
+    icon: "warn",
+  },
+  roas_above: {
+    priority: 1,
+    label: "Escala",
+    rowCls: "bg-emerald-50/70 hover:bg-emerald-50 border-l-4 border-l-emerald-500",
+    badgeCls: "bg-emerald-100 text-emerald-700 border border-emerald-200",
+    icon: "scale",
+  },
+};
+
+function getPrimaryRuleAlert(alerts?: MetaRuleAlert[]): MetaRuleAlert | null {
+  if (!alerts || alerts.length === 0) return null;
+  return [...alerts].sort(
+    (a, b) =>
+      (RULE_ALERT_STYLE[b.condition_type]?.priority ?? 0) -
+      (RULE_ALERT_STYLE[a.condition_type]?.priority ?? 0)
+  )[0];
+}
 
 interface MetaDataTableProps {
   level: MetaLevel;
@@ -212,12 +259,22 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
                 const catKey = row.category || "sales";
                 const catBadge = CATEGORY_BADGE[catKey] || CATEGORY_BADGE.sales;
                 const isNonSales = level === "campaigns" && catKey !== "sales";
+                const ruleAlerts = row.rule_alerts || [];
+                const primaryAlert = getPrimaryRuleAlert(ruleAlerts);
+                const alertStyle = primaryAlert ? RULE_ALERT_STYLE[primaryAlert.condition_type] : null;
+                const alertTooltip = ruleAlerts
+                  .map((a) => `${a.rule_name}: ${a.reason}`)
+                  .join("\n");
 
                 return (
                   <tr
                     key={row.id}
-                    className={`hover:bg-slate-50/60 transition-colors ${
-                      row.is_hidden ? "opacity-60 bg-slate-50/40" : ""
+                    className={`transition-colors ${
+                      row.is_hidden
+                        ? "opacity-60 bg-slate-50/40 hover:bg-slate-50/60"
+                        : alertStyle
+                        ? alertStyle.rowCls
+                        : "hover:bg-slate-50/60"
                     }`}
                   >
                     <td className="px-3 py-2.5 whitespace-nowrap">
@@ -278,6 +335,20 @@ export const MetaDataTable: React.FC<MetaDataTableProps> = ({
                           </button>
                         ) : (
                           <span className="truncate">{row.name}</span>
+                        )}
+                        {primaryAlert && alertStyle && (
+                          <span
+                            title={alertTooltip}
+                            className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap ${alertStyle.badgeCls}`}
+                          >
+                            {alertStyle.icon === "scale" ? (
+                              <Sparkles className="w-3 h-3" />
+                            ) : (
+                              <AlertTriangle className="w-3 h-3" />
+                            )}
+                            <span>{alertStyle.label}</span>
+                            {ruleAlerts.length > 1 && <span>+{ruleAlerts.length - 1}</span>}
+                          </span>
                         )}
                         {level === "campaigns" && onCycleCategory && (
                           <button

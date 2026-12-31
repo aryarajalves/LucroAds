@@ -16,12 +16,17 @@ import { MetaDataTable, MetaSortKey } from "../components/MetaDataTable";
 import { MetaDrillBreadcrumb } from "../components/MetaDrillBreadcrumb";
 import { MetaFiltersBar } from "../components/MetaFiltersBar";
 import { MetaSyncProgressModal } from "../components/MetaSyncProgressModal";
+import { MetaViewsMenu } from "../components/MetaViewsMenu";
 import { OrganicSalesPanel } from "../components/OrganicSalesPanel";
 import { useToast } from "../components/ToastProvider";
 import { DEFAULT_AUTO_REFRESH_MS, useAutoRefresh } from "../hooks/useAutoRefresh";
 import { useMetaColumns } from "../hooks/useMetaColumns";
-
-type MetaTabKey = MetaLevel | "organic";
+import {
+  getSavedMetaLevel,
+  META_LEVEL_KEY,
+  MetaTabKey,
+  useMetaViews,
+} from "../hooks/useMetaViews";
 
 interface MetaPageProps {
   onNavigate: (page: PageKey) => void;
@@ -41,18 +46,7 @@ const TABS: {
 ];
 
 const CATEGORY_CYCLE: ("sales" | "leads" | "content")[] = ["sales", "content", "leads"];
-const CATEGORY_LABEL: Record<string, string> = {
-  sales: "Vendas",
-  leads: "Leads",
-  content: "Conteúdo",
-};
-
-const META_LEVEL_KEY = "utmfy_meta_level";
-
-function getSavedMetaLevel(): MetaTabKey {
-  const v = localStorage.getItem(META_LEVEL_KEY) as MetaTabKey | null;
-  return v && ["accounts", "campaigns", "adsets", "ads", "organic"].includes(v) ? v : "campaigns";
-}
+const CATEGORY_LABEL: Record<string, string> = { sales: "Vendas", leads: "Leads", content: "Conteúdo" };
 
 export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
   const { showToast } = useToast();
@@ -66,10 +60,19 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
   };
 
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [categoryFilter, setCategoryFilter] = useState("ALL");
-  const [includeHidden, setIncludeHidden] = useState(false);
-  const [onlyWithSales, setOnlyWithSales] = useState(false);
+  const {
+    filters: savedFilters,
+    setStatusFilter,
+    setCategoryFilter,
+    toggleIncludeHidden,
+    toggleOnlyWithSales,
+    allViews,
+    activeViewId,
+    applyView,
+    saveCurrentView,
+    deleteCustomView,
+  } = useMetaViews();
+  const { statusFilter, categoryFilter, includeHidden, onlyWithSales } = savedFilters;
   const [preset, setPreset] = useState("today");
   const defaultRange = getDefaultCustomRange();
   const [startDate, setStartDate] = useState(defaultRange.startDate);
@@ -96,6 +99,7 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
     columnOrder,
     toggleColumn: handleToggleColumn,
     reorderColumns: handleReorderColumns,
+    applyColumns: handleApplyColumns,
     resetColumns: handleResetColumns,
   } = useMetaColumns();
 
@@ -313,6 +317,11 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
     ...(filtersData?.products.map((p) => ({ value: String(p.id), label: p.name })) || []),
   ];
 
+  const withPageReset = <T,>(fn: (v: T) => void) => (v: T) => {
+    fn(v);
+    setPage(1);
+  };
+
   return (
     <div className="space-y-4">
       {filtersData && !filtersData.meta_connected && (
@@ -342,7 +351,12 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
               tab.key === "organic"
                 ? "border-emerald-600 text-emerald-700 bg-emerald-50/40"
                 : "border-blue-600 text-blue-600 bg-blue-50/30";
-            return (
+            const withPageReset = <T,>(fn: (v: T) => void) => (v: T) => {
+    fn(v);
+    setPage(1);
+  };
+
+  return (
               <button
                 key={tab.key}
                 type="button"
@@ -379,51 +393,42 @@ export const MetaPage: React.FC<MetaPageProps> = ({ onNavigate }) => {
           productOptions={productOptions}
           onSyncDaysChange={setSyncDays}
           onSync={handleSync}
-          onSearchChange={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-          onStatusChange={(v) => {
-            setStatusFilter(v);
-            setPage(1);
-          }}
-          onCategoryChange={(v) => {
-            setCategoryFilter(v);
-            setPage(1);
-          }}
-          onToggleIncludeHidden={() => {
-            setIncludeHidden((prev) => !prev);
-            setPage(1);
-          }}
-          onToggleOnlyWithSales={() => {
-            setOnlyWithSales((prev) => !prev);
-            setPage(1);
-          }}
-          onPresetChange={(v) => {
-            setPreset(v);
-            setPage(1);
-          }}
-          onStartDateChange={(v) => {
-            setStartDate(v);
-            setPage(1);
-          }}
-          onEndDateChange={(v) => {
-            setEndDate(v);
-            setPage(1);
-          }}
-          onAdAccountChange={(v) => {
-            setAdAccountId(v);
-            setPage(1);
-          }}
-          onProductChange={(v) => {
-            setProductId(v);
-            setPage(1);
-          }}
+          onSearchChange={withPageReset(setSearch)}
+          onStatusChange={withPageReset(setStatusFilter)}
+          onCategoryChange={withPageReset(setCategoryFilter)}
+          onToggleIncludeHidden={() => { toggleIncludeHidden(); setPage(1); }}
+          onToggleOnlyWithSales={() => { toggleOnlyWithSales(); setPage(1); }}
+          onPresetChange={withPageReset(setPreset)}
+          onStartDateChange={withPageReset(setStartDate)}
+          onEndDateChange={withPageReset(setEndDate)}
+          onAdAccountChange={withPageReset(setAdAccountId)}
+          onProductChange={withPageReset(setProductId)}
           visibleColumns={visibleColumns}
           columnOrder={columnOrder}
           onToggleColumn={handleToggleColumn}
           onReorderColumns={handleReorderColumns}
           onResetColumns={handleResetColumns}
+          viewsSlot={
+            level !== "organic" ? (
+              <MetaViewsMenu
+                views={allViews}
+                activeViewId={activeViewId}
+                onApplyView={(view) => {
+                  applyView(view, handleApplyColumns);
+                  setPage(1);
+                  showToast(`Visão "${view.name}" aplicada.`, "success");
+                }}
+                onSaveView={(name) => {
+                  const created = saveCurrentView(name, visibleColumns, columnOrder);
+                  if (created) showToast(`Visão "${created.name}" salva com sucesso.`, "success");
+                }}
+                onDeleteView={(view) => {
+                  deleteCustomView(view.id);
+                  showToast(`Visão "${view.name}" excluída.`, "success");
+                }}
+              />
+            ) : undefined
+          }
         />
 
         {level === "organic" ? (

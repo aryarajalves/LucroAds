@@ -375,7 +375,8 @@ class MetaAdsSyncService:
                             "level": "ad",
                             "fields": (
                                 "ad_id,adset_id,campaign_id,spend,impressions,reach,"
-                                "clicks,inline_link_clicks,actions,date_start"
+                                "clicks,inline_link_clicks,actions,"
+                                "video_thruplay_watched_actions,date_start"
                             ),
                             "time_increment": 1,
                             "time_range": f'{{"since":"{start_dt.isoformat()}","until":"{end_dt.isoformat()}"}}',
@@ -428,6 +429,14 @@ class MetaAdsSyncService:
                                 "omni_initiated_checkout",
                                 "offsite_conversion.fb_pixel_initiate_checkout",
                             ),
+                        )
+                        metric.video_3s_views = _extract_action_count(
+                            actions_list,
+                            ("video_view",),
+                        )
+                        metric.video_thruplay = _extract_action_count(
+                            row.get("video_thruplay_watched_actions"),
+                            ("video_view",),
                         )
                         summary["synced_metrics"] += 1
 

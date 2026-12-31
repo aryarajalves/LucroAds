@@ -16,6 +16,7 @@ export type MetaSortKey =
   | "name"
   | "budget"
   | "sales"
+  | "pending_sales"
   | "order_bumps"
   | "order_bump_revenue"
   | "spend"
@@ -26,6 +27,8 @@ export type MetaSortKey =
   | "ctr"
   | "cpm"
   | "frequency"
+  | "hook_rate"
+  | "hold_rate"
   | "landing_page_views"
   | "cost_per_view"
   | "initiate_checkout"
@@ -91,6 +94,23 @@ export const META_METRIC_COLUMNS: MetaColumnDef[] = [
     sortKey: "sales",
     renderSummary: (s) => s?.sales_count ?? 0,
     renderRow: (row) => row.sales_count,
+  },
+  {
+    key: "pending_sales",
+    label: "Pendentes (PIX)",
+    sortKey: "pending_sales",
+    renderSummary: (s) => (
+      <span title={`Potencial pendente: ${formatBRL(s?.pending_revenue_cents ?? 0)}`}>
+        {s?.pending_sales_count ?? 0}
+      </span>
+    ),
+    renderRow: (row) => (
+      <span title={`Potencial pendente: ${formatBRL(row.pending_revenue_cents ?? 0)}`}>
+        {row.pending_sales_count ?? 0}
+      </span>
+    ),
+    rowClassName: (row) =>
+      (row.pending_sales_count ?? 0) > 0 ? "font-medium text-amber-600" : "text-slate-400",
   },
   {
     key: "order_bumps",
@@ -184,6 +204,28 @@ export const META_METRIC_COLUMNS: MetaColumnDef[] = [
     renderRow: (row) => fmtOptDec(row.frequency),
     rowClassName: (row) =>
       row.frequency != null && row.frequency >= 3 ? "font-medium text-amber-600" : "text-slate-700",
+  },
+  {
+    key: "hook_rate",
+    label: "Hook Rate",
+    sortKey: "hook_rate",
+    renderSummary: (s) => fmtOptPct(s?.hook_rate_percent),
+    renderRow: (row) => fmtOptPct(row.hook_rate_percent),
+    rowClassName: (row) =>
+      row.hook_rate_percent != null && row.hook_rate_percent >= 30
+        ? "font-medium text-emerald-600"
+        : "text-slate-700",
+  },
+  {
+    key: "hold_rate",
+    label: "Hold Rate",
+    sortKey: "hold_rate",
+    renderSummary: (s) => fmtOptPct(s?.hold_rate_percent),
+    renderRow: (row) => fmtOptPct(row.hold_rate_percent),
+    rowClassName: (row) =>
+      row.hold_rate_percent != null && row.hold_rate_percent >= 25
+        ? "font-medium text-emerald-600"
+        : "text-slate-700",
   },
   {
     key: "landing_page_views",

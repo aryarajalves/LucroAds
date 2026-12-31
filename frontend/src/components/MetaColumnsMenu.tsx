@@ -6,6 +6,7 @@ export type MetaColumnKey =
   | "budget"
   | "last_sync"
   | "sales"
+  | "pending_sales"
   | "order_bumps"
   | "order_bump_revenue"
   | "cpa"
@@ -17,6 +18,8 @@ export type MetaColumnKey =
   | "ctr"
   | "cpm"
   | "frequency"
+  | "hook_rate"
+  | "hold_rate"
   | "landing_page_views"
   | "cost_per_view"
   | "initiate_checkout"
@@ -28,6 +31,7 @@ export const DEFAULT_META_COLUMNS: Record<MetaColumnKey, boolean> = {
   budget: true,
   last_sync: false,
   sales: true,
+  pending_sales: false,
   order_bumps: true,
   order_bump_revenue: false,
   cpa: true,
@@ -39,6 +43,8 @@ export const DEFAULT_META_COLUMNS: Record<MetaColumnKey, boolean> = {
   ctr: false,
   cpm: false,
   frequency: false,
+  hook_rate: false,
+  hold_rate: false,
   landing_page_views: false,
   cost_per_view: false,
   initiate_checkout: false,
@@ -51,6 +57,7 @@ export const DEFAULT_META_COLUMN_ORDER: MetaColumnKey[] = [
   "budget",
   "last_sync",
   "sales",
+  "pending_sales",
   "order_bumps",
   "order_bump_revenue",
   "cpa",
@@ -62,6 +69,8 @@ export const DEFAULT_META_COLUMN_ORDER: MetaColumnKey[] = [
   "ctr",
   "cpm",
   "frequency",
+  "hook_rate",
+  "hold_rate",
   "landing_page_views",
   "cost_per_view",
   "initiate_checkout",
@@ -74,6 +83,7 @@ const COLUMN_LABELS: Record<MetaColumnKey, string> = {
   budget: "Orçamento",
   last_sync: "Últ. Atualização",
   sales: "Vendas",
+  pending_sales: "Pendentes (PIX)",
   order_bumps: "Order Bumps",
   order_bump_revenue: "Fat. Order Bump",
   cpa: "CPA",
@@ -85,6 +95,8 @@ const COLUMN_LABELS: Record<MetaColumnKey, string> = {
   ctr: "CTR",
   cpm: "CPM",
   frequency: "Frequência",
+  hook_rate: "Hook Rate (3s)",
+  hold_rate: "Hold Rate (ThruPlay)",
   landing_page_views: "Views na Página",
   cost_per_view: "Custo / View",
   initiate_checkout: "Init. Checkout (IC)",

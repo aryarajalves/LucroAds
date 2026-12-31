@@ -54,6 +54,8 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
           budget_cents: 5000,
           last_sync_at: null,
           sales_count: 2,
+          pending_sales_count: 3,
+          pending_revenue_cents: 14100,
           cpa_cents: 5000,
           spend_cents: 10000,
           revenue_cents: 30000,
@@ -71,6 +73,10 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
           cost_per_view_cents: 250,
           initiate_checkout: 10,
           cost_per_ic_cents: 1000,
+          video_3s_views: 640,
+          video_thruplay: 192,
+          hook_rate_percent: 32.0,
+          hold_rate_percent: 30.0,
         },
       ],
       total: 1,
@@ -80,6 +86,8 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
       summary: {
         budget_cents: 5000,
         sales_count: 2,
+        pending_sales_count: 3,
+        pending_revenue_cents: 14100,
         cpa_cents: 5000,
         spend_cents: 10000,
         revenue_cents: 30000,
@@ -96,6 +104,10 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
         cost_per_view_cents: 250,
         initiate_checkout: 10,
         cost_per_ic_cents: 1000,
+        video_3s_views: 640,
+        video_thruplay: 192,
+        hook_rate_percent: 32.0,
+        hold_rate_percent: 30.0,
       },
     };
 
@@ -105,6 +117,9 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
       ctr: true,
       cpm: true,
       frequency: true,
+      pending_sales: true,
+      hook_rate: true,
+      hold_rate: true,
       landing_page_views: true,
       cost_per_view: true,
       initiate_checkout: true,
@@ -134,6 +149,10 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
     expect(screen.getAllByText("R$ 2,00").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("2,50%").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("2,00").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("32,00%").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("30,00%").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Pendentes (PIX)")).toBeInTheDocument();
+    expect(screen.getAllByTitle(/Potencial pendente: R\$ 141,00/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("R$ 50,00").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("40").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("R$ 2,50").length).toBeGreaterThanOrEqual(1);
@@ -389,5 +408,104 @@ describe("MetaColumnsMenu e MetaDataTable - Métricas de Funil", () => {
     fireEvent.change(endInput, { target: { value: "2026-12-15" } });
     expect(onStartDateChange).toHaveBeenCalledWith("2026-12-01");
     expect(onEndDateChange).toHaveBeenCalledWith("2026-12-15");
+  });
+
+  it("destaca linhas da MetaDataTable atingidas por regras automáticas de Escala e Stop-Loss", () => {
+    const tableData: MetaLevelResponse = {
+      items: [
+        {
+          id: 10,
+          external_id: "adset_scale",
+          name: "CJ04_campeao",
+          status: "ACTIVE",
+          budget_cents: 5000,
+          last_sync_at: null,
+          sales_count: 4,
+          cpa_cents: 1700,
+          spend_cents: 6800,
+          revenue_cents: 20400,
+          profit_cents: 13600,
+          roas: 3.0,
+          impressions: 1000,
+          clicks: 30,
+          rule_alerts: [
+            {
+              rule_id: 1,
+              rule_name: "Alerta de Escala: ROAS >= 2.5x",
+              condition_type: "roas_above",
+              action_type: "notify",
+              date_window: "last_3d",
+              reason: "ROAS em 3.00x (>= 2.50x) com 4 venda(s) — pronto para escala.",
+            },
+          ],
+        },
+        {
+          id: 11,
+          external_id: "adset_stop",
+          name: "CJ10_sem_vendas",
+          status: "ACTIVE",
+          budget_cents: 5000,
+          last_sync_at: null,
+          sales_count: 0,
+          cpa_cents: null,
+          spend_cents: 6000,
+          revenue_cents: 0,
+          profit_cents: -6000,
+          roas: 0,
+          impressions: 1000,
+          clicks: 20,
+          rule_alerts: [
+            {
+              rule_id: 2,
+              rule_name: "Stop-Loss R$50",
+              condition_type: "spend_no_sales",
+              action_type: "pause_and_notify",
+              date_window: "last_3d",
+              reason: "Gastou R$ 60,00 (>= R$ 50,00) com 0 vendas no período.",
+            },
+          ],
+        },
+      ],
+      total: 2,
+      page: 1,
+      limit: 20,
+      total_pages: 1,
+      summary: {
+        budget_cents: 10000,
+        sales_count: 4,
+        cpa_cents: 3200,
+        spend_cents: 12800,
+        revenue_cents: 20400,
+        profit_cents: 7600,
+        roas: 1.59,
+      },
+    };
+
+    render(
+      <MetaDataTable
+        level="adsets"
+        tabLabel="Conjuntos"
+        tabPlural="CONJUNTOS"
+        tableData={tableData}
+        loading={false}
+        page={1}
+        sortBy="spend"
+        sortDir="desc"
+        togglingId={null}
+        visibleColumns={DEFAULT_META_COLUMNS}
+        onSort={vi.fn()}
+        onDrillDown={vi.fn()}
+        onToggleStatus={vi.fn()}
+        onEditBudget={vi.fn()}
+        onPageChange={vi.fn()}
+      />
+    );
+
+    const scaleBadge = screen.getByText("Escala");
+    const stopBadge = screen.getByText("Stop-Loss");
+    expect(scaleBadge).toBeInTheDocument();
+    expect(stopBadge).toBeInTheDocument();
+    expect(scaleBadge.closest("tr")?.className).toContain("border-l-emerald-500");
+    expect(stopBadge.closest("tr")?.className).toContain("border-l-red-500");
   });
 });

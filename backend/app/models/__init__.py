@@ -1,5 +1,6 @@
 from app.models.ad_entities import AdAccount, AdCampaign, AdCreative, AdMetricDaily, AdSet
 from app.models.audit import SystemHealthAudit
+from app.models.automation import AdAutomationLog, AdAutomationRule
 from app.models.backup import BackupRecord, BackupSetting
 from app.models.infra import InfraAlertSetting, InfraMetricPeak
 from app.models.integration import IntegrationConfig
@@ -26,4 +27,6 @@ __all__ = [
     "BackupRecord",
     "SystemHealthAudit",
     "McpToken",
+    "AdAutomationRule",
+    "AdAutomationLog",
 ]

@@ -127,6 +127,15 @@ export interface DashboardFiltersData {
 
 export type MetaLevel = "accounts" | "campaigns" | "adsets" | "ads";
 
+export interface MetaRuleAlert {
+  rule_id: number;
+  rule_name: string;
+  condition_type: "spend_no_sales" | "cpa_above" | "roas_above" | string;
+  action_type: "notify_only" | "pause_and_notify" | string;
+  date_window: string;
+  reason: string;
+}
+
 export interface MetaRow {
   id: number;
   external_id: string;
@@ -138,6 +147,8 @@ export interface MetaRow {
   budget_cents: number;
   last_sync_at: string | null;
   sales_count: number;
+  pending_sales_count?: number;
+  pending_revenue_cents?: number;
   order_bump_count?: number;
   order_bump_revenue_cents?: number;
   cpa_cents: number | null;
@@ -157,12 +168,19 @@ export interface MetaRow {
   cost_per_view_cents?: number | null;
   initiate_checkout?: number;
   cost_per_ic_cents?: number | null;
+  video_3s_views?: number;
+  video_thruplay?: number;
+  hook_rate_percent?: number | null;
+  hold_rate_percent?: number | null;
+  rule_alerts?: MetaRuleAlert[];
 }
 
 export interface MetaLevelResponse extends PaginatedResponse<MetaRow> {
   summary: {
     budget_cents: number;
     sales_count: number;
+    pending_sales_count?: number;
+    pending_revenue_cents?: number;
     order_bump_count?: number;
     order_bump_revenue_cents?: number;
     cpa_cents: number | null;
@@ -182,6 +200,10 @@ export interface MetaLevelResponse extends PaginatedResponse<MetaRow> {
     cost_per_view_cents?: number | null;
     initiate_checkout?: number;
     cost_per_ic_cents?: number | null;
+    video_3s_views?: number;
+    video_thruplay?: number;
+    hook_rate_percent?: number | null;
+    hold_rate_percent?: number | null;
   };
 }
 

@@ -81,6 +81,7 @@ interface MetaFiltersBarProps {
   onToggleColumn: (key: MetaColumnKey) => void;
   onReorderColumns: (sourceKey: MetaColumnKey, targetKey: MetaColumnKey) => void;
   onResetColumns: () => void;
+  viewsSlot?: React.ReactNode;
 }
 
 export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
@@ -117,6 +118,7 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
   onToggleColumn,
   onReorderColumns,
   onResetColumns,
+  viewsSlot,
 }) => {
   const [showMoreInfo, setShowMoreInfo] = useState<boolean>(() => {
     try {
@@ -190,6 +192,7 @@ export const MetaFiltersBar: React.FC<MetaFiltersBarProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {viewsSlot}
           <MetaColumnsMenu
             visibleColumns={visibleColumns}
             columnOrder={columnOrder}

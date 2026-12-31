@@ -8,12 +8,24 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import auth, backups, dashboard, finance, infra, integrations, mcp, system_audit, users
+from app.api.routes import (
+    auth,
+    automations,
+    backups,
+    dashboard,
+    finance,
+    infra,
+    integrations,
+    mcp,
+    system_audit,
+    users,
+)
 from app.core.config import get_settings
 from app.core.timezone import now_business
 from app.db.migrations import run_schema_migrations, seed_initial_data
 from app.db.session import SessionLocal, engine
 from app.models import IntegrationConfig
+from app.services.automation_rules import evaluate_all_active_rules
 from app.services.backup_service import get_or_create_backup_settings, run_backup_now
 from app.services.hotmart_webhook import reattribute_unlinked_orders
 from app.services.meta_sync import MetaAdsSyncService, get_effective_meta_credentials
@@ -90,6 +102,10 @@ async def _meta_sync_scheduler_loop() -> None:
                 if is_meta_sync_due(last_sync, interval_min):
                     logger.info("Executando sincronização automática da Meta Ads (últimos 7 dias).")
                     await MetaAdsSyncService().sync_all(db=db, days_back=7)
+                    try:
+                        await evaluate_all_active_rules(db=db)
+                    except Exception as rule_exc:
+                        logger.error("Erro ao avaliar regras automáticas pós-sync: %s", rule_exc)
             finally:
                 db.close()
         except asyncio.CancelledError:
@@ -161,3 +177,4 @@ app.include_router(infra.router, prefix="/api")
 app.include_router(backups.router, prefix="/api")
 app.include_router(system_audit.router, prefix="/api")
 app.include_router(mcp.router, prefix="/api")
+app.include_router(automations.router, prefix="/api")

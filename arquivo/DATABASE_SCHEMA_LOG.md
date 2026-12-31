@@ -41,3 +41,17 @@
 - **Índices:** `ix_mcp_tokens_token_hash` (unique), `ix_mcp_tokens_is_active`, `ix_mcp_tokens_created_at`
 - **Auto-migração no startup:** `Base.metadata.create_all` + criação explícita dos índices em `backend/app/db/migrations.py` (PostgreSQL e SQLite).
 - **Script rastreável:** `backend/scripts/2026_12_30_add_mcp_tokens_table.py`
+
+## 2026-12-31 — Regras Automáticas de Stop-Loss e Escala (`ad_automation_rules`, `ad_automation_logs`)
+- **Tabelas criadas:** `ad_automation_rules`, `ad_automation_logs`
+- **Índices:** `ix_ad_automation_rules_is_active`, `ix_ad_automation_rules_created_at`, `ix_ad_automation_logs_rule_entity`
+- **Auto-migração no startup:** `Base.metadata.create_all` + índices explícitos em `backend/app/db/migrations.py` (PostgreSQL e SQLite).
+- **Script rastreável:** `backend/scripts/2026_12_31_add_automation_rules_tables.py`
+
+## 2026-12-31 — Métricas de Retenção de Vídeo (`ad_metrics_daily`)
+- **Tabela afetada:** `ad_metrics_daily`
+- **Colunas adicionadas:**
+  - `video_3s_views` (`BIGINT NOT NULL DEFAULT 0` / SQLite `INTEGER NOT NULL DEFAULT 0`) — visualizações de 3 segundos (`actions[video_view]`) para cálculo de **Hook Rate**
+  - `video_thruplay` (`BIGINT NOT NULL DEFAULT 0` / SQLite `INTEGER NOT NULL DEFAULT 0`) — ThruPlay (`video_thruplay_watched_actions`) para cálculo de **Hold Rate**
+- **Auto-migração no startup:** incluídas em `REQUIRED_COLUMNS["ad_metrics_daily"]` em `backend/app/db/migrations.py` (PostgreSQL e SQLite).
+- **Script rastreável:** `backend/scripts/2026_12_31_add_video_retention_columns.py`

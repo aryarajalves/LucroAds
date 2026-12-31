@@ -1,11 +1,11 @@
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 
-from app.core.timezone import today_business
+from app.core.timezone import now_business, today_business
 from app.db.migrations import run_schema_migrations, seed_initial_data
 from app.db.session import Base
 from app.main import app
-from app.models import AdAccount, AdCampaign, AdCreative, AdMetricDaily, AdSet
+from app.models import AdAccount, AdCampaign, AdCreative, AdMetricDaily, AdSet, Order, Product
 from app.services.meta_sync import _extract_action_count
 from tests.test_utmfy import TestingSessionLocal, _auth_headers, test_engine
 
@@ -101,6 +101,8 @@ def test_meta_campaigns_returns_cpc_ctr_views_ic_and_costs_with_zero_safety():
                 link_clicks=50,
                 landing_page_views=40,
                 initiate_checkout=10,
+                video_3s_views=600,
+                video_thruplay=180,
             )
         )
         # Gasto R$ 20,00 sem cliques/views/IC -> divisões por zero retornam None
@@ -120,6 +122,48 @@ def test_meta_campaigns_returns_cpc_ctr_views_ic_and_costs_with_zero_safety():
                 initiate_checkout=0,
             )
         )
+        prod_pix = Product(platform="hotmart", external_id="p_pix_1", name="Produto PIX")
+        db.add(prod_pix)
+        db.flush()
+        # 2 pedidos PIX pendentes na campanha 1 -> não devem entrar em Vendas/Faturamento/ROAS
+        db.add_all(
+            [
+                Order(
+                    platform="hotmart",
+                    external_transaction_id="HP_PIX_PEND_1",
+                    product_id=prod_pix.id,
+                    product_name=prod_pix.name,
+                    status="pending",
+                    gross_amount_cents=4700,
+                    net_amount_cents=3986,
+                    platform_fee_cents=714,
+                    is_order_bump=False,
+                    attributed_account_id=acc.id,
+                    attributed_campaign_id=c1.id,
+                    attributed_ad_set_id=s1.id,
+                    attributed_ad_id=a1.id,
+                    order_date=today_dt,
+                    ordered_at=now_business(),
+                ),
+                Order(
+                    platform="hotmart",
+                    external_transaction_id="HP_PIX_PEND_2",
+                    product_id=prod_pix.id,
+                    product_name=prod_pix.name,
+                    status="pending",
+                    gross_amount_cents=4700,
+                    net_amount_cents=3986,
+                    platform_fee_cents=714,
+                    is_order_bump=False,
+                    attributed_account_id=acc.id,
+                    attributed_campaign_id=c1.id,
+                    attributed_ad_set_id=s1.id,
+                    attributed_ad_id=a1.id,
+                    order_date=today_dt,
+                    ordered_at=now_business(),
+                ),
+            ]
+        )
         db.commit()
     finally:
         db.close()
@@ -138,16 +182,27 @@ def test_meta_campaigns_returns_cpc_ctr_views_ic_and_costs_with_zero_safety():
     assert f1["cpm_cents"] == 5000
     assert f1["reach"] == 1000
     assert f1["frequency"] == 2.0
+    assert f1["video_3s_views"] == 600
+    assert f1["video_thruplay"] == 180
+    assert f1["hook_rate_percent"] == 30.0
+    assert f1["hold_rate_percent"] == 30.0
     assert f1["landing_page_views"] == 40
     assert f1["cost_per_view_cents"] == 250
     assert f1["initiate_checkout"] == 10
     assert f1["cost_per_ic_cents"] == 1000
+    assert f1["sales_count"] == 0
+    assert f1["revenue_cents"] == 0
+    assert f1["pending_sales_count"] == 2
+    assert f1["pending_revenue_cents"] == 9400
 
     f2 = by_ext["camp_funnel_zero"]
+    assert f2["pending_sales_count"] == 0
     assert f2["cpc_cents"] is None
     assert f2["ctr_percent"] is None
     assert f2["cpm_cents"] is None
     assert f2["frequency"] is None
+    assert f2["hook_rate_percent"] is None
+    assert f2["hold_rate_percent"] is None
     assert f2["cost_per_view_cents"] is None
     assert f2["cost_per_ic_cents"] is None
 
@@ -159,11 +214,19 @@ def test_meta_campaigns_returns_cpc_ctr_views_ic_and_costs_with_zero_safety():
     assert summary["ctr_percent"] is not None
     assert summary["cpm_cents"] is not None
     assert summary["frequency"] == 2.0
+    assert summary["hook_rate_percent"] == 30.0
+    assert summary["hold_rate_percent"] == 30.0
     assert summary["cost_per_view_cents"] is not None
     assert summary["cost_per_ic_cents"] is not None
 
     r_freq = client.get("/api/meta/campaigns?preset=today&sort_by=frequency&sort_dir=desc", headers=headers)
     assert r_freq.status_code == 200
+    assert client.get("/api/meta/campaigns?preset=today&sort_by=hook_rate&sort_dir=desc", headers=headers).status_code == 200
+    assert client.get("/api/meta/campaigns?preset=today&sort_by=hold_rate&sort_dir=desc", headers=headers).status_code == 200
+    r_pend = client.get("/api/meta/campaigns?preset=today&sort_by=pending_sales&sort_dir=desc", headers=headers)
+    assert r_pend.status_code == 200
+    assert r_pend.json()["summary"]["pending_sales_count"] == 2
+    assert r_pend.json()["summary"]["pending_revenue_cents"] == 9400
 
     # Valida que todas as novas chaves de ordenação são aceitas sem erro
     for sort_col in ("cpc", "ctr", "cpm", "landing_page_views", "cost_per_view", "initiate_checkout", "cost_per_ic"):

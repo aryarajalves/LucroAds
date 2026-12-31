@@ -44,6 +44,8 @@ REQUIRED_COLUMNS: Dict[str, List[Tuple[str, str, str]]] = {
     "ad_metrics_daily": [
         ("landing_page_views", "BIGINT NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0"),
         ("initiate_checkout", "BIGINT NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0"),
+        ("video_3s_views", "BIGINT NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0"),
+        ("video_thruplay", "BIGINT NOT NULL DEFAULT 0", "INTEGER NOT NULL DEFAULT 0"),
     ],
 }
 
@@ -152,6 +154,28 @@ def run_schema_migrations(engine: Engine) -> None:
                 text(
                     "CREATE INDEX IF NOT EXISTS ix_mcp_tokens_created_at "
                     "ON mcp_tokens (created_at)"
+                )
+            )
+
+        if inspector.has_table("ad_automation_rules"):
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_ad_automation_rules_is_active "
+                    "ON ad_automation_rules (is_active)"
+                )
+            )
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_ad_automation_rules_created_at "
+                    "ON ad_automation_rules (created_at)"
+                )
+            )
+
+        if inspector.has_table("ad_automation_logs"):
+            conn.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_ad_automation_logs_rule_entity "
+                    "ON ad_automation_logs (rule_id, entity_id, created_at)"
                 )
             )
 

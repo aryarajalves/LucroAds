@@ -151,6 +151,8 @@ class AdMetricDaily(Base):
     link_clicks: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     landing_page_views: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     initiate_checkout: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    video_3s_views: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    video_thruplay: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=now_business, onupdate=now_business
     )

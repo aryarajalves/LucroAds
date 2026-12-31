@@ -32,6 +32,8 @@ def resolve_date_range(
     if preset == "yesterday":
         y = today - timedelta(days=1)
         return y, y
+    if preset == "last_3d":
+        return today - timedelta(days=2), today
     if preset == "last_7d":
         return today - timedelta(days=6), today
     if preset == "last_30d":

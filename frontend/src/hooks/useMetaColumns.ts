@@ -6,6 +6,7 @@ import {
   loadSavedMetaColumnOrder,
   loadSavedMetaColumns,
   MetaColumnKey,
+  normalizeColumnOrder,
   reorderMetaColumns,
   saveMetaColumnOrder,
   saveMetaColumns,
@@ -32,6 +33,18 @@ export function useMetaColumns() {
     });
   }, []);
 
+  const applyColumns = useCallback(
+    (cols: Record<MetaColumnKey, boolean>, order?: MetaColumnKey[]) => {
+      const nextCols = { ...DEFAULT_META_COLUMNS, ...cols };
+      const nextOrder = order ? normalizeColumnOrder(order) : [...DEFAULT_META_COLUMN_ORDER];
+      setVisibleColumns(nextCols);
+      setColumnOrder(nextOrder);
+      saveMetaColumns(nextCols);
+      saveMetaColumnOrder(nextOrder);
+    },
+    []
+  );
+
   const resetColumns = useCallback(() => {
     const nextCols = { ...DEFAULT_META_COLUMNS };
     const nextOrder = [...DEFAULT_META_COLUMN_ORDER];
@@ -46,6 +59,7 @@ export function useMetaColumns() {
     columnOrder,
     toggleColumn,
     reorderColumns,
+    applyColumns,
     resetColumns,
   };
 }

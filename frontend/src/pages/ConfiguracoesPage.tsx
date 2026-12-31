@@ -1,12 +1,13 @@
 import React, { useState } from "react";
-import { Bot, ClipboardList, Link2, Percent } from "lucide-react";
+import { Bot, ClipboardList, Link2, Percent, Zap } from "lucide-react";
 
+import { AutomationRulesTab } from "../components/AutomationRulesTab";
 import { McpConfigTab } from "../components/McpConfigTab";
 import { IntegrationsPage } from "./IntegrationsPage";
 import { TaxasPage } from "./TaxasPage";
 import { UtmsPage } from "./UtmsPage";
 
-type ConfigTab = "integracoes" | "utms" | "taxas" | "mcp";
+type ConfigTab = "integracoes" | "utms" | "taxas" | "regras" | "mcp";
 
 interface ConfiguracoesPageProps {
   userRole?: string;
@@ -21,24 +22,29 @@ const CONFIG_TABS: {
   { key: "integracoes", label: "Integrações", icon: Link2 },
   { key: "utms", label: "UTMs", icon: ClipboardList },
   { key: "taxas", label: "Taxas e Impostos", icon: Percent },
+  { key: "regras", label: "Regras Automáticas", icon: Zap, adminOnly: true },
   { key: "mcp", label: "MCP", icon: Bot, adminOnly: true },
 ];
 
 const CONFIG_TAB_KEY = "utmfy_config_tab";
 
-function getSavedConfigTab(canSeeMcp: boolean): ConfigTab {
+function getSavedConfigTab(canSeeAdminTabs: boolean): ConfigTab {
   const v = localStorage.getItem(CONFIG_TAB_KEY) as ConfigTab | null;
-  if (v === "mcp" && !canSeeMcp) return "integracoes";
-  return v && ["integracoes", "utms", "taxas", "mcp"].includes(v) ? v : "integracoes";
+  if ((v === "mcp" || v === "regras") && !canSeeAdminTabs) return "integracoes";
+  return v && ["integracoes", "utms", "taxas", "regras", "mcp"].includes(v)
+    ? v
+    : "integracoes";
 }
 
 export const ConfiguracoesPage: React.FC<ConfiguracoesPageProps> = ({
   userRole = "super_admin",
 }) => {
-  const canSeeMcp = userRole === "super_admin" || userRole === "admin";
-  const [activeTab, setActiveTabState] = useState<ConfigTab>(() => getSavedConfigTab(canSeeMcp));
+  const canSeeAdminTabs = userRole === "super_admin" || userRole === "admin";
+  const [activeTab, setActiveTabState] = useState<ConfigTab>(() =>
+    getSavedConfigTab(canSeeAdminTabs)
+  );
 
-  const visibleTabs = CONFIG_TABS.filter((t) => !t.adminOnly || canSeeMcp);
+  const visibleTabs = CONFIG_TABS.filter((t) => !t.adminOnly || canSeeAdminTabs);
 
   const setActiveTab = (tab: ConfigTab) => {
     setActiveTabState(tab);
@@ -76,7 +82,8 @@ export const ConfiguracoesPage: React.FC<ConfiguracoesPageProps> = ({
       {activeTab === "integracoes" && <IntegrationsPage />}
       {activeTab === "utms" && <UtmsPage />}
       {activeTab === "taxas" && <TaxasPage />}
-      {activeTab === "mcp" && canSeeMcp && <McpConfigTab />}
+      {activeTab === "regras" && canSeeAdminTabs && <AutomationRulesTab />}
+      {activeTab === "mcp" && canSeeAdminTabs && <McpConfigTab />}
     </div>
   );
 };
