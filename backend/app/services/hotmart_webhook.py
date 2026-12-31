@@ -303,9 +303,12 @@ def _classify_hotmart_order_bump(
             parent_tx_id = f"{base_tx}C1"[:128]
         return True, parent_tx_id
 
-    parent_tx_id = parent_tx_raw[:128] if parent_tx_raw and parent_tx_raw != tx_id else None
-    is_order_bump = bool(order_bump_obj.get("is_order_bump", False)) or bool(parent_tx_id)
-    return is_order_bump, parent_tx_id
+    # Sem sufixo C1/C2+: na Hotmart v2.0.0, o produto principal vem com
+    # parent_purchase_transaction == tx_id (ou vazio) mesmo com is_order_bump=true.
+    # Apenas o Order Bump real traz parent_purchase_transaction apontando para outra transação.
+    if parent_tx_raw and parent_tx_raw != tx_id:
+        return True, parent_tx_raw[:128]
+    return False, None
 
 
 def process_hotmart_event(db: Session, payload: Dict[str, Any]) -> Order:

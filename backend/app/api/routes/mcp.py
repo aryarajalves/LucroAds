@@ -166,7 +166,7 @@ async def mcp_jsonrpc_endpoint(
             {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "lucroads-mcp", "version": "1.0.8"},
+                "serverInfo": {"name": "lucroads-mcp", "version": "1.0.9"},
             }
         )
 

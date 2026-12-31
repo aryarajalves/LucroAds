@@ -358,3 +358,57 @@ def test_hotmart_c1_never_classified_as_order_bump_and_c2_inherits_parent():
         assert kept_c2 is not None and kept_c2.is_order_bump is True
     finally:
         db.close()
+
+
+@pytest.mark.regression
+def test_hotmart_without_c1_suffix_main_has_parent_equal_to_self_or_empty():
+    """Regressão: Hotmart sem sufixo C1/C2 envia is_order_bump=True e parent==tx_id (ou vazio) no produto principal."""
+    _reset_db()
+    db = TestingSessionLocal()
+    try:
+        # Produto principal sem sufixo C1, mas Hotmart marca is_order_bump=True com parent==tx_id
+        o_main = process_hotmart_event(
+            db,
+            _payload(
+                "HP1354456060",
+                101,
+                "Bússola Astrológica",
+                47.0,
+                39.86,
+                sck="AD02_o-nada_G1_V1",
+                is_ob=True,
+                parent_tx="HP1354456060",
+            ),
+        )
+        assert o_main.is_order_bump is False
+        assert o_main.parent_transaction_id is None
+
+        # Order Bump sem sufixo C2, com parent apontando para o principal diferente de si
+        o_ob = process_hotmart_event(
+            db,
+            _payload(
+                "HP1027804243",
+                201,
+                "Order Bump",
+                27.0,
+                21.84,
+                sck="AD02_o-nada_G1_V1",
+                is_ob=True,
+                parent_tx="HP1354456060",
+            ),
+        )
+        assert o_ob.is_order_bump is True
+        assert o_ob.parent_transaction_id == "HP1354456060"
+
+        # Auto-migração no startup corrige pedido principal salvo errado sem parent_transaction_id
+        o_main.is_order_bump = True
+        o_main.parent_transaction_id = None
+        db.commit()
+        run_schema_migrations(test_engine)
+        db.expire_all()
+        fixed_main = db.query(Order).filter(Order.external_transaction_id == "HP1354456060").first()
+        kept_ob = db.query(Order).filter(Order.external_transaction_id == "HP1027804243").first()
+        assert fixed_main is not None and fixed_main.is_order_bump is False
+        assert kept_ob is not None and kept_ob.is_order_bump is True
+    finally:
+        db.close()
