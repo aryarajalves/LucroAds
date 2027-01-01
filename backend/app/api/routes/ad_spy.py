@@ -743,13 +743,18 @@ async def proxy_meta_cdn_media(
     if range_header:
         req_headers["Range"] = range_header
 
-    client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
+    proxy_timeout = httpx.Timeout(connect=8.0, read=20.0, write=10.0, pool=8.0)
+    client = httpx.AsyncClient(timeout=proxy_timeout, follow_redirects=True)
     try:
         upstream_req = client.build_request("GET", safe_url, headers=req_headers)
         upstream_resp = await client.send(upstream_req, stream=True)
     except Exception as exc:
         await client.aclose()
-        logger.warning("Erro ao conectar na CDN da Meta para streaming: %s", exc)
+        logger.warning(
+            "Erro ao conectar na CDN da Meta para streaming (%s): %s",
+            type(exc).__name__,
+            str(exc) or repr(exc),
+        )
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Erro ao carregar vídeo.")
 
     if upstream_resp.status_code >= 400:

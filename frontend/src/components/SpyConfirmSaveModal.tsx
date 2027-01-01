@@ -13,6 +13,8 @@ export interface SpyConfirmSaveOptions {
 
 interface SpyConfirmSaveModalProps {
   item: SpySearchResultItem | null;
+  batchItems?: SpySearchResultItem[];
+  batchProgress?: { done: number; total: number } | null;
   collections: SpyCollectionItem[];
   defaultCollectionId?: string;
   saving: boolean;
@@ -22,6 +24,8 @@ interface SpyConfirmSaveModalProps {
 
 export const SpyConfirmSaveModal: React.FC<SpyConfirmSaveModalProps> = ({
   item,
+  batchItems = [],
+  batchProgress = null,
   collections,
   defaultCollectionId = "",
   saving,
@@ -31,24 +35,29 @@ export const SpyConfirmSaveModal: React.FC<SpyConfirmSaveModalProps> = ({
   const [collectionId, setCollectionId] = useState<string>(defaultCollectionId);
   const [downloadMedia, setDownloadMedia] = useState(true);
   const [captureFunnel, setCaptureFunnel] = useState(true);
+  const isBatch = batchItems.length > 0;
+  const isOpen = Boolean(item) || isBatch;
+  const hasAnyDestUrl = isBatch
+    ? batchItems.some((b) => Boolean(b.destination_url))
+    : Boolean(item?.destination_url);
 
   useEffect(() => {
-    if (!item) return;
+    if (!isOpen) return;
     setCollectionId(defaultCollectionId);
     setDownloadMedia(true);
-    setCaptureFunnel(Boolean(item.destination_url));
-  }, [item, defaultCollectionId]);
+    setCaptureFunnel(hasAnyDestUrl);
+  }, [isOpen, defaultCollectionId, hasAnyDestUrl]);
 
   useEffect(() => {
-    if (!item) return;
+    if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !saving) onCancel();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [item, saving, onCancel]);
+  }, [isOpen, saving, onCancel]);
 
-  if (!item) return null;
+  if (!isOpen) return null;
 
   return createPortal(
     <div
@@ -65,10 +74,14 @@ export const SpyConfirmSaveModal: React.FC<SpyConfirmSaveModalProps> = ({
             </div>
             <div>
               <h3 id="spy-confirm-save-title" className="text-sm font-semibold text-slate-900">
-                Salvar anúncio na coleção?
+                {isBatch
+                  ? `Salvar ${batchItems.length} ${batchItems.length === 1 ? "anúncio" : "anúncios"} na coleção?`
+                  : "Salvar anúncio na coleção?"}
               </h3>
               <p className="text-[11px] text-slate-500">
-                Confirme os detalhes antes de guardar este criativo.
+                {isBatch
+                  ? "Os criativos serão salvos um por vez em fila para não sobrecarregar o servidor."
+                  : "Confirme os detalhes antes de guardar este criativo."}
               </p>
             </div>
           </div>
@@ -84,22 +97,53 @@ export const SpyConfirmSaveModal: React.FC<SpyConfirmSaveModalProps> = ({
         </div>
 
         <div className="p-5 space-y-4">
-          <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-slate-900 truncate">{item.page_name}</p>
-              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">
-                {item.active_days}d rodando • {item.variations_count}x
-              </span>
-            </div>
-            {item.headline && (
-              <p className="text-xs font-medium text-slate-700 line-clamp-2">{item.headline}</p>
-            )}
-            {item.ad_copy && (
-              <p className="text-[11px] text-slate-500 line-clamp-3 whitespace-pre-line">
-                {item.ad_copy}
+          {isBatch ? (
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+              <p className="text-xs font-semibold text-slate-900">
+                {batchItems.length} {batchItems.length === 1 ? "criativo selecionado" : "criativos selecionados"}
               </p>
-            )}
-          </div>
+              <p className="text-[11px] text-slate-600">
+                Anunciantes:{" "}
+                {Array.from(new Set(batchItems.map((b) => b.page_name))).slice(0, 4).join(", ")}
+                {new Set(batchItems.map((b) => b.page_name)).size > 4 ? "..." : ""}
+              </p>
+              {batchProgress && (
+                <div className="pt-2 space-y-1">
+                  <div className="flex justify-between text-[11px] font-medium text-blue-700">
+                    <span>Salvando {batchProgress.done} de {batchProgress.total}...</span>
+                    <span>{Math.round((batchProgress.done / Math.max(1, batchProgress.total)) * 100)}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-blue-100 overflow-hidden">
+                    <div
+                      className="h-full bg-blue-600 transition-all"
+                      style={{
+                        width: `${Math.round((batchProgress.done / Math.max(1, batchProgress.total)) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            item && (
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-slate-900 truncate">{item.page_name}</p>
+                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 shrink-0">
+                    {item.active_days}d rodando • {item.variations_count}x
+                  </span>
+                </div>
+                {item.headline && (
+                  <p className="text-xs font-medium text-slate-700 line-clamp-2">{item.headline}</p>
+                )}
+                {item.ad_copy && (
+                  <p className="text-[11px] text-slate-500 line-clamp-3 whitespace-pre-line">
+                    {item.ad_copy}
+                  </p>
+                )}
+              </div>
+            )
+          )}
 
           {collections.length > 0 && (
             <div className="space-y-1">
@@ -142,7 +186,7 @@ export const SpyConfirmSaveModal: React.FC<SpyConfirmSaveModalProps> = ({
               </span>
             </label>
 
-            {item.destination_url && (
+            {hasAnyDestUrl && (
               <label className="flex items-start gap-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -186,7 +230,13 @@ export const SpyConfirmSaveModal: React.FC<SpyConfirmSaveModalProps> = ({
             ) : (
               <BookmarkPlus className="w-3.5 h-3.5" />
             )}
-            {saving ? "Salvando..." : "Confirmar e Salvar"}
+            {saving
+              ? batchProgress
+                ? `Salvando ${batchProgress.done}/${batchProgress.total}...`
+                : "Salvando..."
+              : isBatch
+              ? `Salvar ${batchItems.length} selecionado(s)`
+              : "Confirmar e Salvar"}
           </button>
         </div>
       </div>

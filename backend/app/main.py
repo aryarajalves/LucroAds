@@ -23,7 +23,7 @@ from app.api.routes import (
     users,
 )
 from app.core.config import get_settings
-from app.core.timezone import now_business
+from app.core.timezone import get_business_tz, now_business
 from app.db.migrations import run_schema_migrations, seed_initial_data
 from app.db.session import SessionLocal, engine
 from app.models import IntegrationConfig
@@ -32,13 +32,40 @@ from app.services.backup_service import get_or_create_backup_settings, run_backu
 from app.services.hotmart_webhook import reattribute_unlinked_orders
 from app.services.meta_sync import MetaAdsSyncService, get_effective_meta_credentials
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-)
-# Evita exposição de access_token em URLs de requisições externas (Meta Graph API)
-logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("httpcore").setLevel(logging.WARNING)
+class BrasiliaLogFormatter(logging.Formatter):
+    """Formata todos os logs (app + uvicorn) sempre com data e hora de Brasília."""
+
+    def formatTime(self, record: logging.LogRecord, datefmt: Optional[str] = None) -> str:
+        dt = datetime.fromtimestamp(record.created, tz=get_business_tz())
+        if datefmt:
+            return dt.strftime(datefmt)
+        return dt.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def configure_brasilia_logging() -> None:
+    """Aplica o formato com data/hora de Brasília no root logger e nos loggers do Uvicorn."""
+    formatter = BrasiliaLogFormatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    if not root.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(formatter)
+        root.addHandler(handler)
+    else:
+        for h in root.handlers:
+            h.setFormatter(formatter)
+
+    for logger_name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        uv_logger = logging.getLogger(logger_name)
+        for h in uv_logger.handlers:
+            h.setFormatter(formatter)
+
+    # Evita exposição de access_token em URLs de requisições externas (Meta Graph API)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+
+configure_brasilia_logging()
 logger = logging.getLogger(__name__)
 
 
@@ -118,6 +145,8 @@ async def _meta_sync_scheduler_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
+    # Reaplica após o Uvicorn inicializar seus próprios handlers de acesso/erro
+    configure_brasilia_logging()
     logger.info("Inicializando aplicação backend LucroAds.")
     run_schema_migrations(engine)
     db = SessionLocal()

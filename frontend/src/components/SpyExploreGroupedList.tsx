@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Ban, ChevronDown, ChevronUp, Facebook, Flame, Instagram, Layers, User } from "lucide-react";
+import { Ban, CheckSquare, ChevronDown, ChevronUp, Facebook, Flame, Instagram, Layers, Square, User } from "lucide-react";
 
 import { BlockAdvertiserTarget } from "./SpyConfirmBlockModal";
 import { SpyExploreResultCard, SpySearchResultItem } from "./SpyExploreResultCard";
@@ -20,6 +20,9 @@ interface SpyExploreGroupedListProps {
   groupByAdvertiser: boolean;
   savedKeys: Record<string, boolean>;
   savingKey: string | null;
+  selectedKeys: Record<string, boolean>;
+  onToggleSelectKey: (key: string) => void;
+  onToggleSelectKeys: (keys: string[], select: boolean) => void;
   onRequestSave: (item: SpySearchResultItem, key: string) => void;
   onRequestBlock: (target: BlockAdvertiserTarget) => void;
 }
@@ -46,6 +49,9 @@ export const SpyExploreGroupedList: React.FC<SpyExploreGroupedListProps> = ({
   groupByAdvertiser,
   savedKeys,
   savingKey,
+  selectedKeys,
+  onToggleSelectKey,
+  onToggleSelectKeys,
   onRequestSave,
   onRequestBlock,
 }) => {
@@ -101,6 +107,8 @@ export const SpyExploreGroupedList: React.FC<SpyExploreGroupedListProps> = ({
               item={item}
               isSaved={Boolean(savedKeys[key])}
               isSaving={savingKey === key}
+              isSelected={Boolean(selectedKeys[key])}
+              onToggleSelect={() => onToggleSelectKey(key)}
               onQuickSave={() => onRequestSave(item, key)}
             />
           );
@@ -114,6 +122,13 @@ export const SpyExploreGroupedList: React.FC<SpyExploreGroupedListProps> = ({
       {groups.map((group) => {
         const isCollapsed = Boolean(collapsed[group.groupKey]);
         const initial = group.pageName.charAt(0).toUpperCase() || "?";
+        const selectableGroupKeys = group.items
+          .filter(({ key }) => !savedKeys[key])
+          .map(({ key }) => key);
+        const allGroupSelected =
+          selectableGroupKeys.length > 0 &&
+          selectableGroupKeys.every((k) => Boolean(selectedKeys[k]));
+        const selectedGroupCount = selectableGroupKeys.filter((k) => Boolean(selectedKeys[k])).length;
         return (
           <section
             key={group.groupKey}
@@ -152,6 +167,26 @@ export const SpyExploreGroupedList: React.FC<SpyExploreGroupedListProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 flex-wrap">
+                {selectableGroupKeys.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleSelectKeys(selectableGroupKeys, !allGroupSelected)}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      allGroupSelected || selectedGroupCount > 0
+                        ? "border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {allGroupSelected ? (
+                      <CheckSquare className="w-3.5 h-3.5" />
+                    ) : (
+                      <Square className="w-3.5 h-3.5" />
+                    )}
+                    {allGroupSelected
+                      ? `Desmarcar (${selectableGroupKeys.length})`
+                      : `Selecionar todos (${selectableGroupKeys.length})`}
+                  </button>
+                )}
                 {group.facebookUrl && (
                   <a
                     href={group.facebookUrl}
@@ -221,6 +256,8 @@ export const SpyExploreGroupedList: React.FC<SpyExploreGroupedListProps> = ({
                     item={item}
                     isSaved={Boolean(savedKeys[key])}
                     isSaving={savingKey === key}
+                    isSelected={Boolean(selectedKeys[key])}
+                    onToggleSelect={() => onToggleSelectKey(key)}
                     onQuickSave={() => onRequestSave(item, key)}
                   />
                 ))}

@@ -1178,4 +1178,154 @@ describe("SpyPage — Etapa 1 (Coleção, Termômetro de Escala, Funil e Exclus�
       );
     });
   });
+
+  it("salva e restaura automaticamente a última configuração de filtros da aba Explorar", async () => {
+    localStorage.clear();
+    const first = render(
+      <ToastProvider>
+        <SpyPage userRole="super_admin" />
+      </ToastProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Explorar/i }));
+
+    fireEvent.change(screen.getByLabelText("Tipo de oferta"), {
+      target: { value: "infoproduto" },
+    });
+    fireEvent.change(screen.getByLabelText("Tipo de mídia na busca"), {
+      target: { value: "video" },
+    });
+    fireEvent.change(screen.getByLabelText("Motor de busca"), {
+      target: { value: "apify" },
+    });
+    fireEvent.change(screen.getByLabelText("Mínimo de dias escalando"), {
+      target: { value: "7" },
+    });
+
+    first.unmount();
+
+    // Reabre a tela (simulando F5 / novo acesso) e verifica se tudo veio restaurado
+    render(
+      <ToastProvider>
+        <SpyPage userRole="super_admin" />
+      </ToastProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Explorar/i }));
+
+    expect((screen.getByLabelText("Tipo de oferta") as HTMLSelectElement).value).toBe("infoproduto");
+    expect((screen.getByLabelText("Tipo de mídia na busca") as HTMLSelectElement).value).toBe("video");
+    expect((screen.getByLabelText("Motor de busca") as HTMLSelectElement).value).toBe("apify");
+    expect((screen.getByLabelText("Mínimo de dias escalando") as HTMLSelectElement).value).toBe("7");
+  });
+
+  it("permite selecionar todos do anunciante e salvar em lote com falha parcial resiliente", async () => {
+    localStorage.clear();
+    let postCount = 0;
+    mockApiRequest.mockImplementation((path: string, opts?: RequestInit) => {
+      if (path.startsWith("/api/spy/collections")) {
+        return Promise.resolve({ items: [], total: 0, page: 1, limit: 100, total_pages: 1 });
+      }
+      if (path.startsWith("/api/spy/blacklist")) {
+        return Promise.resolve({ items: [], total: 0, page: 1, limit: 1, total_pages: 1 });
+      }
+      if (path === "/api/spy/search") {
+        return Promise.resolve({
+          items: [
+            {
+              external_ad_id: "b1",
+              source_provider: "apify",
+              page_name: "Kamily Rebelatto",
+              page_url: null,
+              ad_library_url: null,
+              media_type: "video",
+              original_media_url: null,
+              thumbnail_url: null,
+              ad_copy: "Copy 1",
+              headline: "Criativo 1",
+              cta_text: null,
+              destination_url: null,
+              funnel_type: "vsl",
+              started_at: "2026-12-01",
+              active_days: 20,
+              variations_count: 1,
+              scale_status: "scaling",
+            },
+            {
+              external_ad_id: "b2",
+              source_provider: "apify",
+              page_name: "Kamily Rebelatto",
+              page_url: null,
+              ad_library_url: null,
+              media_type: "video",
+              original_media_url: null,
+              thumbnail_url: null,
+              ad_copy: "Copy 2",
+              headline: "Criativo 2",
+              cta_text: null,
+              destination_url: null,
+              funnel_type: "vsl",
+              started_at: "2026-12-05",
+              active_days: 16,
+              variations_count: 1,
+              scale_status: "scaling",
+            },
+          ],
+          total: 2,
+          provider_used: "apify",
+          fallback_notice: null,
+          blocked_reason: null,
+          meta_library_url: "https://www.facebook.com/ads/library/?q=kamily",
+        });
+      }
+      if (path === "/api/spy/ads" && opts?.method === "POST") {
+        postCount += 1;
+        if (postCount === 2) {
+          return Promise.reject(new Error("Falha temporária no vídeo 2"));
+        }
+        return Promise.resolve({ item: { id: 100 + postCount, page_name: "Kamily Rebelatto" } });
+      }
+      if (path.startsWith("/api/spy/ads")) {
+        return Promise.resolve({
+          items: [],
+          total: 0,
+          page: 1,
+          limit: 12,
+          total_pages: 1,
+          summary: { total_saved: 0, scaling_count: 0, b2_configured: false },
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    render(
+      <ToastProvider>
+        <SpyPage userRole="super_admin" />
+      </ToastProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Explorar/i }));
+    fireEvent.change(screen.getByPlaceholderText(/Digite o tema ou concorrente/i), {
+      target: { value: "kamily" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Buscar Anúncios$/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: /Selecionar todos \(2\)/i }).length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Seleciona todos do anunciante e abre pop-up em lote
+    fireEvent.click(screen.getAllByRole("button", { name: /Selecionar todos \(2\)/i })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /Salvar selecionados \(2\)/i }));
+
+    expect(screen.getByText("Salvar 2 anúncios na coleção?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Salvar 2 selecionado\(s\)/i }));
+
+    await waitFor(() => {
+      expect(postCount).toBe(2);
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/1 anúncio\(s\) salvo\(s\), 1 com falha/i)).toBeInTheDocument();
+    });
+  });
 });

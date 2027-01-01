@@ -70,6 +70,8 @@ interface SpyExploreResultCardProps {
   item: SpySearchResultItem;
   isSaved: boolean;
   isSaving: boolean;
+  isSelected?: boolean;
+  onToggleSelect?: () => void;
   onQuickSave: () => void;
 }
 
@@ -77,41 +79,60 @@ export const SpyExploreResultCard: React.FC<SpyExploreResultCardProps> = ({
   item,
   isSaved,
   isSaving,
+  isSelected = false,
+  onToggleSelect,
   onQuickSave,
 }) => {
   const scaleInfo = SCALE_BADGE[item.scale_status] || SCALE_BADGE.testing;
   const offerInfo = item.offer_category ? OFFER_BADGE[item.offer_category] : null;
 
   return (
-    <article className="bg-white rounded-xl border border-slate-200/80 shadow-sm flex flex-col overflow-hidden">
+    <article
+      className={`bg-white rounded-xl border shadow-sm flex flex-col overflow-hidden transition-colors ${
+        isSelected ? "border-blue-500 ring-2 ring-blue-500/20" : "border-slate-200/80"
+      }`}
+    >
       <div className="px-4 py-3 border-b border-slate-100 flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <h3 className="text-sm font-semibold text-slate-900 truncate max-w-[175px]">
-              {item.page_name}
-            </h3>
-            <span className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${scaleInfo.cls}`}>
-              {scaleInfo.label}
-            </span>
-            {offerInfo && (
-              <span className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${offerInfo.cls}`}>
-                {offerInfo.label}
+        <div className="flex items-start gap-2.5 min-w-0">
+          {onToggleSelect && (
+            <input
+              type="checkbox"
+              checked={isSelected && !isSaved}
+              disabled={isSaved || isSaving}
+              onChange={onToggleSelect}
+              aria-label={`Selecionar anúncio ${item.headline || item.page_name}`}
+              title={isSaved ? "Anúncio já salvo na coleção" : "Selecionar para salvar em lote"}
+              className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 disabled:opacity-40 cursor-pointer shrink-0"
+            />
+          )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <h3 className="text-sm font-semibold text-slate-900 truncate max-w-[175px]">
+                {item.page_name}
+              </h3>
+              <span className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${scaleInfo.cls}`}>
+                {scaleInfo.label}
               </span>
-            )}
-          </div>
-          <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
-            <span>{item.active_days}d rodando</span>
-            <span>•</span>
-            <span className="inline-flex items-center gap-0.5">
-              <Layers className="w-3 h-3" /> {item.variations_count}x
-            </span>
-            <span>•</span>
-            <span className="text-blue-700 font-medium">
-              {FUNNEL_LABEL[item.funnel_type] || "Outro"}
-            </span>
+              {offerInfo && (
+                <span className={`px-2 py-0.5 rounded-full border text-[10px] font-semibold ${offerInfo.cls}`}>
+                  {offerInfo.label}
+                </span>
+              )}
+            </div>
+            <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
+              <span>{item.active_days}d rodando</span>
+              <span>•</span>
+              <span className="inline-flex items-center gap-0.5">
+                <Layers className="w-3 h-3" /> {item.variations_count}x
+              </span>
+              <span>•</span>
+              <span className="text-blue-700 font-medium">
+                {FUNNEL_LABEL[item.funnel_type] || "Outro"}
+              </span>
+            </div>
           </div>
         </div>
-        <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
+        <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0">
           {item.source_provider}
         </span>
       </div>
@@ -123,7 +144,7 @@ export const SpyExploreResultCard: React.FC<SpyExploreResultCardProps> = ({
             poster={item.thumbnail_url || undefined}
             controls
             playsInline
-            preload="metadata"
+            preload="none"
             className="w-full h-full object-contain"
           />
         ) : item.original_media_url && item.media_type === "image" ? (
