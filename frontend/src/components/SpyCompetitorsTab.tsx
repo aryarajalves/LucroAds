@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  BookmarkPlus,
   ExternalLink,
   Flame,
   Loader2,
@@ -13,8 +12,9 @@ import {
 import { apiRequest, formatDateTimeBR } from "../lib/api";
 import { PaginatedResponse } from "../types/api";
 import { ConfirmModal } from "./ConfirmModal";
+import type { SpyCollectionItem } from "./SpyAdCard";
 import { SpyConfirmSaveModal, SpyConfirmSaveOptions } from "./SpyConfirmSaveModal";
-import { SpySearchResultItem } from "./SpyExploreTab";
+import { SpyExploreResultCard, SpySearchResultItem } from "./SpyExploreResultCard";
 import { SpyCompetitorFormPayload, SpyCompetitorModal } from "./SpyCompetitorModal";
 import { SpySearchProgressModal } from "./SpySearchProgressModal";
 import { useToast } from "./ToastProvider";
@@ -37,10 +37,14 @@ export interface SpyCompetitorItem {
 }
 
 interface SpyCompetitorsTabProps {
+  collections?: SpyCollectionItem[];
   onSavedToCollection: () => void;
 }
 
-export const SpyCompetitorsTab: React.FC<SpyCompetitorsTabProps> = ({ onSavedToCollection }) => {
+export const SpyCompetitorsTab: React.FC<SpyCompetitorsTabProps> = ({
+  collections = [],
+  onSavedToCollection,
+}) => {
   const { showToast } = useToast();
   const [items, setItems] = useState<SpyCompetitorItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -51,6 +55,7 @@ export const SpyCompetitorsTab: React.FC<SpyCompetitorsTabProps> = ({ onSavedToC
   const [deleting, setDeleting] = useState(false);
   const [confirmSaveAd, setConfirmSaveAd] = useState<SpySearchResultItem | null>(null);
   const [savingAd, setSavingAd] = useState(false);
+  const [savedKeys, setSavedKeys] = useState<Set<string>>(() => new Set());
   const [lastCheckedAds, setLastCheckedAds] = useState<{
     competitorName: string;
     ads: SpySearchResultItem[];
@@ -144,6 +149,8 @@ export const SpyCompetitorsTab: React.FC<SpyCompetitorsTabProps> = ({ onSavedToC
           capture_funnel: options.captureFunnel,
         }),
       });
+      const saveKey = confirmSaveAd.external_ad_id || `${confirmSaveAd.page_name}-${confirmSaveAd.headline || ""}`;
+      setSavedKeys((prev) => new Set(prev).add(saveKey));
       showToast(`Anúncio de "${confirmSaveAd.page_name}" salvo na coleção!`, "success");
       setConfirmSaveAd(null);
       onSavedToCollection();
@@ -296,27 +303,27 @@ export const SpyCompetitorsTab: React.FC<SpyCompetitorsTabProps> = ({ onSavedToC
               Fechar lista
             </button>
           </div>
-          <div className="divide-y divide-slate-100">
-            {lastCheckedAds.ads.slice(0, 10).map((ad, idx) => (
-              <div key={ad.external_ad_id || idx} className="py-2.5 flex items-center justify-between gap-3 text-xs">
-                <div className="min-w-0">
-                  <p className="font-medium text-slate-800 truncate">
-                    {ad.headline || ad.ad_copy || ad.page_name}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {ad.active_days}d rodando • {ad.variations_count}x • {ad.scale_status}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setConfirmSaveAd(ad)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium shrink-0 cursor-pointer"
-                >
-                  <BookmarkPlus className="w-3.5 h-3.5" />
-                  Salvar
-                </button>
-              </div>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {lastCheckedAds.ads.map((ad, idx) => {
+              const adKey = ad.external_ad_id || `${ad.page_name}-${ad.headline || ""}-${idx}`;
+              const isSaved = savedKeys.has(
+                ad.external_ad_id || `${ad.page_name}-${ad.headline || ""}`
+              );
+              const isSavingThis =
+                savingAd &&
+                confirmSaveAd !== null &&
+                (confirmSaveAd.external_ad_id || `${confirmSaveAd.page_name}-${confirmSaveAd.headline || ""}`) ===
+                  (ad.external_ad_id || `${ad.page_name}-${ad.headline || ""}`);
+              return (
+                <SpyExploreResultCard
+                  key={adKey}
+                  item={ad}
+                  isSaved={isSaved}
+                  isSaving={isSavingThis}
+                  onQuickSave={() => setConfirmSaveAd(ad)}
+                />
+              );
+            })}
           </div>
         </div>
       )}
@@ -329,7 +336,7 @@ export const SpyCompetitorsTab: React.FC<SpyCompetitorsTabProps> = ({ onSavedToC
 
       <SpyConfirmSaveModal
         item={confirmSaveAd}
-        collections={[]}
+        collections={collections}
         saving={savingAd}
         onCancel={() => setConfirmSaveAd(null)}
         onConfirm={handleConfirmSaveAd}

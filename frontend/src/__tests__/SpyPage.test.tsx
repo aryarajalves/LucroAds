@@ -1414,4 +1414,124 @@ describe("SpyPage — Etapa 1 (Coleção, Termômetro de Escala, Funil e Exclus�
     expect(capturedSignal?.aborted).toBe(true);
     fetchSpy.mockRestore();
   });
+
+  it("exibe cards com prévia de vídeo (preload=none) e salvar coleção no Radar de Concorrentes", async () => {
+    mockApiRequest.mockImplementation((path: string, opts?: RequestInit) => {
+      if (path.startsWith("/api/spy/collections")) {
+        return Promise.resolve({
+          items: [{ id: 1, name: "Favoritos", description: null, color: "blue", ads_count: 0, created_at: null }],
+          total: 1,
+          page: 1,
+          limit: 100,
+          total_pages: 1,
+        });
+      }
+      if (path.startsWith("/api/spy/blacklist")) {
+        return Promise.resolve({ items: [], total: 0, page: 1, limit: 1, total_pages: 1 });
+      }
+      if (path.startsWith("/api/spy/competitors/5/check") && opts?.method === "POST") {
+        return Promise.resolve({
+          competitor: {
+            id: 5,
+            name: "Kamily Rebelatto",
+            search_query: "Kamily Rebelatto",
+            page_id: null,
+            page_url: null,
+            country: "BR",
+            notes: null,
+            is_active: true,
+            active_ads_count: 1,
+            scaling_ads_count: 1,
+            last_status: "ok",
+            last_error: null,
+            last_checked_at: "2027-01-01T12:00:00-03:00",
+            meta_library_url: "https://www.facebook.com/ads/library/?q=Kamily",
+          },
+          search_result: {
+            items: [
+              {
+                external_ad_id: "radar_vid_1",
+                source_provider: "apify",
+                page_name: "Kamily Rebelatto",
+                page_url: "https://www.facebook.com/kamily",
+                ad_library_url: "https://www.facebook.com/ads/library/?id=radar_vid_1",
+                media_type: "video",
+                original_media_url: "https://video.xx.fbcdn.net/v/radar1.mp4",
+                thumbnail_url: "https://scontent.xx.fbcdn.net/poster1.jpg",
+                ad_copy: "Copy do radar",
+                headline: "Assista: manifestar do jeito que funciona",
+                cta_text: null,
+                destination_url: "https://exemplo.com/vsl",
+                funnel_type: "vsl",
+                started_at: "2026-12-10",
+                active_days: 21,
+                variations_count: 1,
+                scale_status: "scaling",
+              },
+            ],
+            blocked_reason: null,
+          },
+        });
+      }
+      if (path.startsWith("/api/spy/competitors")) {
+        return Promise.resolve({
+          items: [
+            {
+              id: 5,
+              name: "Kamily Rebelatto",
+              search_query: "Kamily Rebelatto",
+              page_id: null,
+              page_url: null,
+              country: "BR",
+              notes: null,
+              is_active: true,
+              active_ads_count: 0,
+              scaling_ads_count: 0,
+              last_status: "pending",
+              last_error: null,
+              last_checked_at: null,
+              meta_library_url: "https://www.facebook.com/ads/library/?q=Kamily",
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 50,
+          total_pages: 1,
+        });
+      }
+      if (path.startsWith("/api/spy/ads")) {
+        return Promise.resolve({
+          items: [],
+          total: 0,
+          page: 1,
+          limit: 12,
+          total_pages: 1,
+          summary: { total_saved: 0, scaling_count: 0, b2_configured: false },
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    const { container } = render(
+      <ToastProvider>
+        <SpyPage userRole="super_admin" />
+      </ToastProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Radar de Concorrentes/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Verificar agora/i })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Verificar agora/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Assista: manifestar do jeito que funciona")).toBeInTheDocument();
+    });
+    const videoEl = container.querySelector("video");
+    expect(videoEl).not.toBeNull();
+    expect(videoEl?.getAttribute("preload")).toBe("none");
+    expect(videoEl?.getAttribute("poster")).toBe("https://scontent.xx.fbcdn.net/poster1.jpg");
+    expect(screen.getByRole("button", { name: /Salvar na Coleção/i })).toBeInTheDocument();
+  });
 });

@@ -288,6 +288,7 @@ export const SpyPage: React.FC<SpyPageProps> = ({ userRole = "user" }) => {
 
       {activeTab === "competitors" && (
         <SpyCompetitorsTab
+          collections={collections}
           onSavedToCollection={() => {
             loadCollections();
             loadAds();
