@@ -1,4 +1,4 @@
-# LucroAds — v1.1.0
+# LucroAds — v1.1.1
 
 Plataforma interna de rastreamento de tráfego pago (**Meta Ads** — Facebook e Instagram), atribuição de vendas via UTMs (**Hotmart / ZapJords**) e análise de lucro real, ROAS e CPA em tempo real.
 
@@ -34,4 +34,4 @@ Plataforma interna de rastreamento de tráfego pago (**Meta Ads** — Facebook e
    - **Backend (Healthcheck):** `http://localhost:8042/api/health`
 
 ## Versão Atual
-- **Versão:** `1.1.0`
+- **Versão:** `1.1.1`

@@ -9,7 +9,9 @@ import {
   HardDrive,
   Image as ImageIcon,
   Layers,
+  Loader2,
   Mic,
+  Play,
   Sparkles,
   Trash2,
   Video,
@@ -17,6 +19,7 @@ import {
 
 import { getStoredToken } from "../lib/api";
 import type { SpyFunnelMapData } from "./SpyFunnelMindMap";
+import { useToast } from "./ToastProvider";
 
 export interface SpyCollectionItem {
   id: number;
@@ -141,43 +144,71 @@ export const SpyAdCard: React.FC<SpyAdCardProps> = ({
   onInspectFunnel,
   onTranscribe,
 }) => {
+  const { showToast } = useToast();
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [videoActivated, setVideoActivated] = useState(false);
+  const [loadingMedia, setLoadingMedia] = useState(false);
+
+  const isVideo = ad.media_type === "video";
+  const shouldFetchStoredMedia =
+    Boolean(ad.has_stored_media && ad.stored_media_endpoint) && (!isVideo || videoActivated);
 
   useEffect(() => {
-    if (!ad.has_stored_media || !ad.stored_media_endpoint) {
-      setBlobUrl(null);
+    if (!shouldFetchStoredMedia || !ad.stored_media_endpoint) {
+      if (!ad.has_stored_media || !ad.stored_media_endpoint) {
+        setBlobUrl(null);
+      }
       return;
     }
     let active = true;
     let createdUrl: string | null = null;
+    const controller = new AbortController();
     const token = getStoredToken();
+    setLoadingMedia(true);
+
     fetch(ad.stored_media_endpoint, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal: controller.signal,
     })
-      .then((res) => (res.ok ? res.blob() : null))
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.blob();
+      })
       .then((blob) => {
         if (!active || !blob) return;
         createdUrl = URL.createObjectURL(blob);
         setBlobUrl(createdUrl);
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        if (!active || (err instanceof DOMException && err.name === "AbortError")) return;
+        if (isVideo) {
+          showToast("Não foi possível carregar o vídeo salvo.", "error");
+          setVideoActivated(false);
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingMedia(false);
+      });
 
     return () => {
       active = false;
+      controller.abort();
       if (createdUrl) URL.revokeObjectURL(createdUrl);
     };
-  }, [ad.has_stored_media, ad.stored_media_endpoint]);
+  }, [shouldFetchStoredMedia, ad.has_stored_media, ad.stored_media_endpoint, isVideo, showToast]);
 
   const scaleInfo = SCALE_BADGE[ad.scale_status] || SCALE_BADGE.testing;
   const funnelLabel = FUNNEL_LABEL[ad.funnel_type] || "Outro";
   const token = getStoredToken();
+  const hasStoredVideo = Boolean(ad.has_stored_media && ad.stored_media_endpoint);
   const proxiedOriginal =
-    isSafeHttpUrl(ad.original_media_url) && ad.media_type === "video" && token
+    isSafeHttpUrl(ad.original_media_url) && isVideo && token
       ? `/api/spy/media-proxy?url=${encodeURIComponent(ad.original_media_url!)}&token=${encodeURIComponent(token)}`
       : isSafeHttpUrl(ad.original_media_url)
       ? ad.original_media_url
       : null;
-  const mediaSrc = blobUrl || proxiedOriginal;
+  const canPlayVideo = isVideo && (hasStoredVideo || Boolean(proxiedOriginal));
+  const mediaSrc = blobUrl || (!hasStoredVideo ? proxiedOriginal : null);
 
   return (
     <article className="bg-white rounded-xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow flex flex-col overflow-hidden">
@@ -220,16 +251,48 @@ export const SpyAdCard: React.FC<SpyAdCardProps> = ({
         </button>
       </div>
 
-      {/* Mídia (Vídeo / Imagem) */}
+      {/* Mídia (Vídeo sob demanda / Imagem) */}
       <div className="bg-slate-950 relative aspect-video flex items-center justify-center overflow-hidden">
-        {mediaSrc && ad.media_type === "video" ? (
-          <video
-            src={mediaSrc}
-            controls
-            preload="metadata"
-            poster={isSafeHttpUrl(ad.thumbnail_url) ? ad.thumbnail_url! : undefined}
-            className="w-full h-full object-contain"
-          />
+        {isVideo && canPlayVideo ? (
+          videoActivated && mediaSrc ? (
+            <video
+              src={mediaSrc}
+              controls
+              autoPlay
+              playsInline
+              preload="none"
+              poster={isSafeHttpUrl(ad.thumbnail_url) ? ad.thumbnail_url! : undefined}
+              className="w-full h-full object-contain"
+            />
+          ) : (
+            <button
+              type="button"
+              disabled={loadingMedia}
+              onClick={() => setVideoActivated(true)}
+              aria-label={`Assistir vídeo de ${ad.page_name}`}
+              className="relative w-full h-full flex items-center justify-center group cursor-pointer disabled:cursor-wait"
+            >
+              {isSafeHttpUrl(ad.thumbnail_url) && (
+                <img
+                  src={ad.thumbnail_url!}
+                  alt={ad.headline || ad.page_name}
+                  className="w-full h-full object-cover opacity-80 group-hover:opacity-95 transition-opacity"
+                />
+              )}
+              <div className="absolute inset-0 bg-slate-950/35 group-hover:bg-slate-950/20 transition-colors flex flex-col items-center justify-center gap-2 text-white">
+                <span className="w-12 h-12 rounded-full bg-white/95 text-slate-900 shadow-lg flex items-center justify-center group-hover:scale-105 transition-transform">
+                  {loadingMedia ? (
+                    <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                  ) : (
+                    <Play className="w-5 h-5 fill-slate-900 ml-0.5" />
+                  )}
+                </span>
+                <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-900/75 backdrop-blur-sm">
+                  {loadingMedia ? "Carregando vídeo..." : "Assistir vídeo"}
+                </span>
+              </div>
+            </button>
+          )
         ) : mediaSrc && ad.media_type === "image" ? (
           <img
             src={mediaSrc}

@@ -1328,4 +1328,90 @@ describe("SpyPage — Etapa 1 (Coleção, Termômetro de Escala, Funil e Exclus�
       expect(screen.getByText(/1 anúncio\(s\) salvo\(s\), 1 com falha/i)).toBeInTheDocument();
     });
   });
+
+  it("Regressão: não baixa vídeos salvos automaticamente ao abrir Minha Coleção e cancela fetch ao desmontar", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    let capturedSignal: AbortSignal | undefined;
+
+    fetchSpy.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("/api/spy/ads/99/media")) {
+        capturedSignal = init?.signal ?? undefined;
+        return new Promise(() => {});
+      }
+      return Promise.reject(new Error(`Unexpected fetch: ${String(input)}`));
+    });
+
+    mockApiRequest.mockImplementation((path: string) => {
+      if (path.startsWith("/api/spy/collections")) {
+        return Promise.resolve({ items: [], total: 0, page: 1, limit: 100, total_pages: 1 });
+      }
+      if (path.startsWith("/api/spy/blacklist")) {
+        return Promise.resolve({ items: [], total: 0, page: 1, limit: 1, total_pages: 1 });
+      }
+      if (path.startsWith("/api/spy/ads")) {
+        return Promise.resolve({
+          items: [
+            {
+              id: 99,
+              collection_id: null,
+              collection_name: null,
+              external_ad_id: "vid99",
+              source_provider: "apify",
+              page_name: "Anunciante Pesado",
+              page_url: null,
+              ad_library_url: null,
+              media_type: "video",
+              original_media_url: "https://video.xx.fbcdn.net/v/video99.mp4",
+              storage_backend: "b2",
+              has_stored_media: true,
+              stored_media_endpoint: "/api/spy/ads/99/media",
+              thumbnail_url: "https://scontent.xx.fbcdn.net/thumb99.jpg",
+              ad_copy: "Vídeo pesado",
+              headline: "Criativo Pesado",
+              cta_text: null,
+              destination_url: null,
+              funnel_type: "vsl",
+              started_at: "2026-12-01",
+              active_days: 30,
+              variations_count: 1,
+              scale_status: "scaling",
+              notes: null,
+              tags: [],
+              created_at: null,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 12,
+          total_pages: 1,
+          summary: { total_saved: 1, scaling_count: 1, b2_configured: true },
+        });
+      }
+      return Promise.resolve({});
+    });
+
+    const { unmount } = render(
+      <ToastProvider>
+        <SpyPage userRole="super_admin" />
+      </ToastProvider>
+    );
+
+    const playBtn = await screen.findByRole("button", {
+      name: /Assistir vídeo de Anunciante Pesado/i,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fireEvent.click(playBtn);
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        "/api/spy/ads/99/media",
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
+    });
+    expect(capturedSignal?.aborted).toBe(false);
+
+    unmount();
+    expect(capturedSignal?.aborted).toBe(true);
+    fetchSpy.mockRestore();
+  });
 });
