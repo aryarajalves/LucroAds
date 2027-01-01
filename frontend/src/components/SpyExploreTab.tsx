@@ -10,9 +10,10 @@ import {
   loadSpyExplorePrefs,
   saveSpyExplorePrefs,
 } from "../lib/spyExplorePrefs";
+import { useSpyExploreSave } from "../hooks/useSpyExploreSave";
 import { SpyCollectionItem } from "./SpyAdCard";
 import { BlockAdvertiserTarget, SpyConfirmBlockModal } from "./SpyConfirmBlockModal";
-import { SpyConfirmSaveModal, SpyConfirmSaveOptions } from "./SpyConfirmSaveModal";
+import { SpyConfirmSaveModal } from "./SpyConfirmSaveModal";
 import { SpyExploreFiltersBar } from "./SpyExploreFiltersBar";
 import { SpyExploreGroupedList } from "./SpyExploreGroupedList";
 import { SpySearchResultItem } from "./SpyExploreResultCard";
@@ -95,18 +96,39 @@ export const SpyExploreTab: React.FC<SpyExploreTabProps> = ({
     groupByAdvertiser,
     effectiveMinDays,
   ]);
-  const [confirmSaveTarget, setConfirmSaveTarget] = useState<{
-    item: SpySearchResultItem;
-    key: string;
-  } | null>(null);
   const [confirmBlockTarget, setConfirmBlockTarget] = useState<BlockAdvertiserTarget | null>(null);
   const [blockingAdvertiser, setBlockingAdvertiser] = useState(false);
-  const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [savedKeys, setSavedKeys] = useState<Record<string, boolean>>({});
-  const [selectedKeys, setSelectedKeys] = useState<Record<string, boolean>>({});
-  const [batchModalOpen, setBatchModalOpen] = useState(false);
-  const [batchSaving, setBatchSaving] = useState(false);
-  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
+
+  const visibleItems = response
+    ? response.items
+        .filter((it) => offerCategory === "all" || !it.offer_category || it.offer_category === offerCategory)
+        .filter((it) => effectiveMinDays <= 0 || it.active_days >= effectiveMinDays)
+        .map((it) =>
+          effectiveMinDays > 0 && it.active_days >= effectiveMinDays
+            ? { ...it, scale_status: "scaling" }
+            : it
+        )
+    : [];
+
+  const {
+    confirmSaveTarget,
+    setConfirmSaveTarget,
+    savingKey,
+    savedKeys,
+    selectedKeys,
+    selectableVisible,
+    selectedVisible,
+    allVisibleSelected,
+    batchModalOpen,
+    setBatchModalOpen,
+    batchSaving,
+    batchProgress,
+    clearSelection,
+    toggleSelectKey,
+    toggleSelectKeys,
+    handleConfirmSave,
+    handleConfirmBatchSave,
+  } = useSpyExploreSave({ visibleItems, onSavedToCollection });
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,7 +154,7 @@ export const SpyExploreTab: React.FC<SpyExploreTabProps> = ({
         }),
       });
       setResponse(res);
-      setSelectedKeys({});
+      clearSelection();
       if (res.items.length > 0) {
         showToast(`${res.items.length} anúncio(s) encontrado(s) via ${res.provider_used}.`, "success");
       }
@@ -140,44 +162,6 @@ export const SpyExploreTab: React.FC<SpyExploreTabProps> = ({
       showToast(err instanceof Error ? err.message : "Erro ao buscar anúncios.", "error");
     } finally {
       setSearching(false);
-    }
-  };
-
-  const handleConfirmSave = async (options: SpyConfirmSaveOptions) => {
-    if (!confirmSaveTarget) return;
-    const { item, key } = confirmSaveTarget;
-    setSavingKey(key);
-    try {
-      await apiRequest("/api/spy/ads", {
-        method: "POST",
-        body: JSON.stringify({
-          collection_id: options.collectionId,
-          source_provider: item.source_provider,
-          external_ad_id: item.external_ad_id,
-          page_name: item.page_name,
-          page_url: item.page_url,
-          ad_library_url: item.ad_library_url,
-          media_type: item.media_type === "video" || item.media_type === "image" ? item.media_type : "unknown",
-          original_media_url: item.original_media_url,
-          thumbnail_url: item.thumbnail_url,
-          ad_copy: item.ad_copy,
-          headline: item.headline,
-          cta_text: item.cta_text,
-          destination_url: item.destination_url,
-          started_at: item.started_at,
-          variations_count: item.variations_count,
-          download_media: options.downloadMedia,
-          capture_funnel: options.captureFunnel,
-        }),
-      });
-      setSavedKeys((prev) => ({ ...prev, [key]: true }));
-      setConfirmSaveTarget(null);
-      showToast(`"${item.page_name}" salvo na coleção!`, "success");
-      onSavedToCollection();
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : "Erro ao salvar anúncio.", "error");
-    } finally {
-      setSavingKey(null);
     }
   };
 
@@ -213,104 +197,6 @@ export const SpyExploreTab: React.FC<SpyExploreTabProps> = ({
       showToast(err instanceof Error ? err.message : "Erro ao bloquear anunciante.", "error");
     } finally {
       setBlockingAdvertiser(false);
-    }
-  };
-
-  const visibleItems = response
-    ? response.items
-        .filter((it) => offerCategory === "all" || !it.offer_category || it.offer_category === offerCategory)
-        .filter((it) => effectiveMinDays <= 0 || it.active_days >= effectiveMinDays)
-        .map((it) =>
-          effectiveMinDays > 0 && it.active_days >= effectiveMinDays
-            ? { ...it, scale_status: "scaling" }
-            : it
-        )
-    : [];
-
-  const visibleItemsWithKeys = visibleItems.map((item, idx) => ({
-    item,
-    key: item.external_ad_id || `${item.page_name}_${idx}`,
-  }));
-  const selectableVisible = visibleItemsWithKeys.filter(({ key }) => !savedKeys[key]);
-  const selectedVisible = selectableVisible.filter(({ key }) => Boolean(selectedKeys[key]));
-  const allVisibleSelected =
-    selectableVisible.length > 0 && selectedVisible.length === selectableVisible.length;
-
-  const handleToggleSelectKey = (key: string) => {
-    setSelectedKeys((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const handleToggleSelectKeys = (keys: string[], select: boolean) => {
-    setSelectedKeys((prev) => {
-      const next = { ...prev };
-      keys.forEach((k) => {
-        if (select) next[k] = true;
-        else delete next[k];
-      });
-      return next;
-    });
-  };
-
-  const handleConfirmBatchSave = async (options: SpyConfirmSaveOptions) => {
-    const targets = selectedVisible;
-    if (targets.length === 0) return;
-    setBatchSaving(true);
-    setBatchProgress({ done: 0, total: targets.length });
-    let savedOk = 0;
-    let failed = 0;
-
-    for (let i = 0; i < targets.length; i += 1) {
-      const { item, key } = targets[i];
-      try {
-        await apiRequest("/api/spy/ads", {
-          method: "POST",
-          body: JSON.stringify({
-            collection_id: options.collectionId,
-            source_provider: item.source_provider,
-            external_ad_id: item.external_ad_id,
-            page_name: item.page_name,
-            page_url: item.page_url,
-            ad_library_url: item.ad_library_url,
-            media_type:
-              item.media_type === "video" || item.media_type === "image"
-                ? item.media_type
-                : "unknown",
-            original_media_url: item.original_media_url,
-            thumbnail_url: item.thumbnail_url,
-            ad_copy: item.ad_copy,
-            headline: item.headline,
-            cta_text: item.cta_text,
-            destination_url: item.destination_url,
-            started_at: item.started_at,
-            variations_count: item.variations_count,
-            download_media: options.downloadMedia,
-            capture_funnel: options.captureFunnel,
-          }),
-        });
-        savedOk += 1;
-        setSavedKeys((prev) => ({ ...prev, [key]: true }));
-        setSelectedKeys((prev) => {
-          const next = { ...prev };
-          delete next[key];
-          return next;
-        });
-      } catch {
-        failed += 1;
-      }
-      setBatchProgress({ done: i + 1, total: targets.length });
-    }
-
-    setBatchSaving(false);
-    setBatchProgress(null);
-    setBatchModalOpen(false);
-    if (savedOk > 0) onSavedToCollection();
-
-    if (failed === 0) {
-      showToast(`${savedOk} anúncio(s) salvos na coleção com sucesso!`, "success");
-    } else if (savedOk > 0) {
-      showToast(`${savedOk} anúncio(s) salvo(s), ${failed} com falha.`, "error");
-    } else {
-      showToast("Não foi possível salvar os anúncios selecionados.", "error");
     }
   };
 
@@ -400,7 +286,7 @@ export const SpyExploreTab: React.FC<SpyExploreTabProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    handleToggleSelectKeys(
+                    toggleSelectKeys(
                       selectableVisible.map((v) => v.key),
                       !allVisibleSelected
                     )
@@ -469,8 +355,8 @@ export const SpyExploreTab: React.FC<SpyExploreTabProps> = ({
             savedKeys={savedKeys}
             savingKey={savingKey}
             selectedKeys={selectedKeys}
-            onToggleSelectKey={handleToggleSelectKey}
-            onToggleSelectKeys={handleToggleSelectKeys}
+            onToggleSelectKey={toggleSelectKey}
+            onToggleSelectKeys={toggleSelectKeys}
             onRequestSave={(item, key) => setConfirmSaveTarget({ item, key })}
             onRequestBlock={setConfirmBlockTarget}
           />
